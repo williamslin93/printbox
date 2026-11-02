@@ -57,14 +57,14 @@ footer{text-align:center;color:var(--muted);font-size:12px;margin-top:20px}
   <div class="row2">
     <label class="filepick">
       📄 传文档
-      <input type="file" id="fileDoc" accept=".pdf" onchange="pick(this)">
+      <input type="file" id="fileDoc" accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt" onchange="pick(this)">
     </label>
     <label class="filepick">
       📷 传照片
       <input type="file" id="fileImg" accept="image/*" onchange="pick(this)">
     </label>
   </div>
-  <div class="fspec" id="fspec">PDF 文档点「传文档」，照片/截图点「传照片」</div>
+  <div class="fspec" id="fspec">PDF / Word / Excel / PPT 点「传文档」，照片/截图点「传照片」</div>
 
   <div class="row2">
     <div><label>纸张</label>
@@ -121,7 +121,10 @@ async function upload(){
   if (!f) { document.getElementById('err1').textContent = '请先选择文件'; return; }
   document.getElementById('err1').textContent = '';
   const btn = document.getElementById('upBtn');
-  btn.disabled = true; btn.textContent = '上传中...';
+  // Office 文档需要转换，给用户明确提示
+  const isOffice = /\.(doc|docx|xls|xlsx|ppt|pptx|txt)$/i.test(f.name);
+  btn.disabled = true;
+  btn.textContent = isOffice ? '正在转换格式...' : '上传中...';
   const fd = new FormData();
   fd.append('file', f);
   fd.append('paper_size', document.getElementById('paper').value);

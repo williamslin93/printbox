@@ -8,7 +8,6 @@ import (
 
 	"github.com/google/uuid"
 
-	"printbox/internal/pdf"
 	"printbox/internal/printer"
 	"printbox/internal/store"
 )
@@ -98,10 +97,8 @@ func (s *Service) AirUpload(code, password string, data []byte, filename string)
 		return fmt.Errorf("已达打印次数上限")
 	}
 
-	if isImage(data) {
-		if data, err = pdf.ImageToPDF(data); err != nil {
-			return err
-		}
+	if data, _, err = s.toPrintablePDF(filename, data); err != nil {
+		return err
 	}
 	printerName := sh.Printer
 	if printerName == "" {

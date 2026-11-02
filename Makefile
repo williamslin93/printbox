@@ -2,7 +2,7 @@ BINARY=printbox
 VERSION=$(shell cat VERSION)
 LDFLAGS=-s -w -X printbox/internal/config.Version=$(VERSION)
 
-.PHONY: build build-arm64 build-amd64 docker docker-push run clean version bump release
+.PHONY: build build-arm64 build-amd64 docker docker-full docker-push run clean version bump release
 
 # 本机架构编译
 build:
@@ -15,9 +15,13 @@ build-arm64:
 build-amd64:
 	CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags="$(LDFLAGS)" -o bin/$(BINARY)-amd64 ./cmd/server
 
-# 本地构建 arm64 镜像（version + latest 双标签）
+# 本地构建 arm64 镜像（version + latest 双标签，轻量版，仅 PDF/图片）
 docker:
 	docker buildx build --platform linux/arm64 --build-arg VERSION=$(VERSION) -t $(BINARY):$(VERSION) -t $(BINARY):latest --load .
+
+# 本地构建 arm64 完整镜像（含 LibreOffice，支持 Office 转换，约 400MB）
+docker-full:
+	docker buildx build --platform linux/arm64 -f Dockerfile.full --build-arg VERSION=$(VERSION) -t $(BINARY):full --load .
 
 docker-push:
 	docker buildx build --platform linux/arm64 --build-arg VERSION=$(VERSION) -t $(BINARY):$(VERSION) -t $(BINARY):latest --push .

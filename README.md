@@ -25,8 +25,9 @@
 | **文档存储** | 上传文件占用统计 / 列表 / 删除 / 一键清空 | `GET /api/storage`、`POST /api/storage/cleanup` |
 | **设备管理** | 局域网设备记录 / 禁止 / 激活 | `GET /api/devices` |
 | **图像转 PDF** | 纯 Go 手写 PDF，JPEG/PNG/GIF | `POST /upload/convert` |
+| **Office 转 PDF** | Word/Excel/PPT 等自动转 PDF 打印（需 `printbox:full` 镜像） | 上传/取件/接口打印链路自动识别 |
 
-> 未实现（依赖 Windows / 第三方云）：虚拟打印机客户端、Office/WPS 原生转化、云外网接口、微信支付、小程序端、拖拽式模板设计器。
+> 未实现（依赖 Windows / 第三方云）：虚拟打印机客户端、Office/WPS 原生解析排版、云外网接口、微信支付、小程序端、拖拽式模板设计器。
 
 ---
 
@@ -34,11 +35,11 @@
 
 ### 方式 A：导入预构建镜像（最快，无需编译）
 
-已提供 arm64 镜像包 `printbox-0.1.4-arm64.tar`（内含 `latest` 标签），直接导入：
+已提供 arm64 镜像包 `printbox-0.1.5-arm64.tar`（内含 `latest` 标签），直接导入：
 
 ```bash
 # 1. 把 tar 包传到目标设备任意目录
-docker load -i printbox-0.1.4-arm64.tar
+docker load -i printbox-0.1.5-arm64.tar
 
 # 2. 启动（auto 引擎自动发现打印机，无需填 IP）
 docker run -d --name printbox \
@@ -121,7 +122,40 @@ volumes:
 
 ---
 
-## 四、外网访问
+## 四、文档格式与 Office 转换
+
+PrintBox 底层打印格式是 **PDF**，上传的文件会自动转成 PDF 再打：
+
+| 格式 | 轻量镜像 `printbox:latest` | 完整镜像 `printbox:full` |
+|---|---|---|
+| PDF | ✅ 直接打 | ✅ |
+| 图片（JPG/PNG/GIF） | ✅ 自动转 PDF | ✅ |
+| Word / Excel / PPT / RTF / TXT | ❌ 报错提示换镜像 | ✅ LibreOffice 自动转 PDF |
+
+**两个镜像的区别**：
+
+| | `latest`（默认） | `full` |
+|---|---|---|
+| 体积 | ~12MB | ~400MB+ |
+| 内存 | < 50MB | 转换时峰值 ~500MB |
+| 依赖 | 无 | LibreOffice |
+
+**需要 Office 转换时，用 full 镜像**：
+
+```bash
+# 构建（需原生 arm64 环境或 buildx 交叉构建）
+make docker-full
+
+# 或导入预构建的 full 镜像后，把 compose 的 image 改成 printbox:full
+```
+
+转换发生在**上传时**（顾客点「上传并计算价格」会等待转换完成，复杂 PPT 可能 5-15 秒），转换结果以 PDF 落盘，取件打印时无需二次转换。默认最多 2 个并发转换，保护 3.6G 内存设备。
+
+> 转换质量：docx/xlsx 基本保真，PPT 的动画/特殊字体/复杂排版可能走样（LibreOffice 通病）。
+
+---
+
+## 五、外网访问
 
 有公网 IP 或无公网 IP 均可，选一种即可：
 
@@ -154,7 +188,7 @@ openssl rand -hex 24
 
 ---
 
-## 五、接口打印
+## 六、接口打印
 
 标准 JSON 协议，对接方只需改域名/端口：
 
@@ -179,7 +213,7 @@ POST http://设备IP:10081/print
 
 ---
 
-## 六、记账与支付（商家收款码 + 半自动对账）
+## 七、记账与支付（商家收款码 + 半自动对账）
 
 采用**商家收款码 + 实付金额确认**的对账模式（无需支付网关资质）：
 
@@ -199,7 +233,7 @@ POST http://设备IP:10081/print
 
 ---
 
-## 七、本地构建与发布
+## 八、本地构建与发布
 
 版本号保存在 `VERSION` 文件，编译时通过 `-ldflags` 注入，`/api/device` 会返回对应版本。
 
@@ -224,7 +258,7 @@ make release
 
 ---
 
-## 八、目录结构
+## 九、目录结构
 
 ```
 printbox/
@@ -236,6 +270,7 @@ printbox/
 │   ├── printer/              # 打印引擎（file/raw/cups/ipp）
 │   ├── discovery/            # mDNS 打印机自动发现
 │   ├── pdf/                  # 图片转 PDF（纯 Go）
+│   ├── convert/              # Office 转 PDF（LibreOffice 封装，含并发保护）
 │   ├── store/                # SQLite 持久化（纯 Go 驱动）
 │   └── web/                  # 内嵌管理面板（顾客页/后台/隔空页）
 ├── scripts/
@@ -244,6 +279,7 @@ printbox/
 ├── VERSION                   # 当前版本号
 ├── Dockerfile                # 默认镜像（scratch，约 12MB）
 ├── Dockerfile.cups           # CUPS 变体（含 cups-client）
+├── Dockerfile.full           # 完整镜像（含 LibreOffice，支持 Office 转换）
 ├── docker-compose.yml
 ├── config.example.yml
 └── Makefile

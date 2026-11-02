@@ -3,6 +3,7 @@ package service
 import (
 	"fmt"
 	"os"
+	"path/filepath"
 	"time"
 
 	"github.com/google/uuid"
@@ -14,8 +15,20 @@ import (
 
 // Upload 上传文件并生成 6 位取件码，返回订单（含取件码与金额）。
 // paperSize/copies 由顾客选择，金额 = 单价 × 份数。
+// 上传时会尝试将 Office/图片统一转为 PDF 存盘（打印时免二次转换）；
+// 若为 Office 且当前镜像未装 LibreOffice，则返回明确错误。
 func (s *Service) Upload(filename string, data []byte, paperSize string, copies int) (*store.Job, error) {
-	path, err := s.saveUpload(filename, data)
+	// 统一转为可打印 PDF（图片/Office 自动转换），转换结果落盘
+	pdfData, converted, err := s.toPrintablePDF(filename, data)
+	if err != nil {
+		return nil, err
+	}
+
+	// 未发生转换（原本就是 PDF）则原样落盘，否则落盘转换后的 PDF
+	if !converted {
+		pdfData = data
+	}
+	path, err := s.saveUpload(rewritePDFName(filename), pdfData)
 	if err != nil {
 		return nil, err
 	}
@@ -25,7 +38,11 @@ func (s *Service) Upload(filename string, data []byte, paperSize string, copies 
 	if paperSize == "" {
 		paperSize = s.cfg.Printer.PaperSize
 	}
+	return s.createJob(filename, path, paperSize, copies)
+}
 
+// createJob 生成取件码并写入订单。
+func (s *Service) createJob(filename, path, paperSize string, copies int) (*store.Job, error) {
 	// 生成唯一取件码
 	code := genNumeric(6)
 	for {
@@ -53,6 +70,15 @@ func (s *Service) Upload(filename string, data []byte, paperSize string, copies 
 		return nil, err
 	}
 	return job, nil
+}
+
+// rewritePDFName 将文件名扩展名改为 .pdf（用于转换后落盘）。
+func rewritePDFName(filename string) string {
+	ext := filepath.Ext(filename)
+	if ext == "" {
+		return filename + ".pdf"
+	}
+	return filename[:len(filename)-len(ext)] + ".pdf"
 }
 
 // GetByCode 按取件码查询订单。

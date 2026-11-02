@@ -1,0 +1,27 @@
+# PrintBox Full — 含 LibreOffice 的完整镜像，支持 Word/Excel/PPT 转 PDF 打印
+# 相对默认镜像（scratch，约 12MB），本镜像约 400MB+，用于需要 Office 转换的场景
+#
+# 构建（需在原生 arm64 环境，或配置 buildx 交叉构建）：
+#   docker buildx build --platform linux/arm64 -f Dockerfile.full \
+#     --build-arg VERSION=0.1.4 -t printbox:full --load .
+FROM --platform=$BUILDPLATFORM golang:1.21-alpine AS builder
+WORKDIR /src
+ENV GOPROXY=https://goproxy.cn,direct \
+    CGO_ENABLED=0
+RUN apk add --no-cache tzdata
+COPY go.mod go.sum ./
+RUN go mod download
+COPY . .
+ARG TARGETOS=linux
+ARG TARGETARCH=arm64
+ARG VERSION=dev
+RUN GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -ldflags="-s -w -X printbox/internal/config.Version=$VERSION" -o /printbox ./cmd/server
+
+# 运行阶段：基于 alpine，安装 LibreOffice（headless 转换用）
+FROM alpine:3.19
+# CA 证书（下载 https 打印文件）+ 时区 + LibreOffice + 中文字体
+RUN apk add --no-cache ca-certificates tzdata libreoffice font-noto-cjk fontconfig ttf-freefont
+COPY --from=builder /printbox /printbox
+VOLUME ["/data"]
+EXPOSE 10081
+ENTRYPOINT ["/printbox"]

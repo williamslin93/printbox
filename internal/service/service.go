@@ -11,6 +11,8 @@ import (
 	"time"
 
 	"printbox/internal/config"
+	"printbox/internal/convert"
+	"printbox/internal/pdf"
 	"printbox/internal/printer"
 	"printbox/internal/store"
 )
@@ -19,10 +21,16 @@ type Service struct {
 	cfg    *config.Config
 	store  *store.Store
 	engine printer.Engine
+	conv   *convert.Converter
 }
 
 func New(cfg *config.Config, st *store.Store, eng printer.Engine) *Service {
-	return &Service{cfg: cfg, store: st, engine: eng}
+	return &Service{
+		cfg:    cfg,
+		store:  st,
+		engine: eng,
+		conv:   convert.New(cfg.Printer.SofficePath, cfg.Printer.MaxConvert),
+	}
 }
 
 // auth 校验 secret_key（外网接口鉴权）。token 为空表示局域网模式，不校验。
@@ -106,6 +114,41 @@ func isImage(data []byte) bool {
 		return true // GIF
 	}
 	return false
+}
+
+// isPDF 判断是否为 PDF 文件。
+func isPDF(data []byte) bool {
+	return len(data) >= 4 && data[0] == '%' && data[1] == 'P' && data[2] == 'D' && data[3] == 'F'
+}
+
+// toPrintablePDF 将任意上传内容统一转为可打印的 PDF 字节：
+//   - PDF：原样返回（converted=false）
+//   - 图片：纯 Go 转单页 PDF（converted=true）
+//   - Office（doc/docx/xls/xlsx/ppt/pptx/rtf/txt 等）：调用 LibreOffice 转换（converted=true）
+//
+// converted 表示返回的 data 是"新生成"的（非原始字节），调用方据此决定是否替换落盘内容。
+func (s *Service) toPrintablePDF(filename string, data []byte) ([]byte, bool, error) {
+	if isPDF(data) {
+		return data, false, nil
+	}
+	if isImage(data) {
+		out, err := pdf.ImageToPDF(data)
+		if err != nil {
+			return nil, false, err
+		}
+		return out, true, nil
+	}
+	if convert.IsOffice(filename) {
+		if !s.conv.Available() {
+			return nil, false, convert.ErrUnavailable
+		}
+		out, err := s.conv.ToPDF(filename, data)
+		if err != nil {
+			return nil, false, err
+		}
+		return out, true, nil
+	}
+	return nil, false, convert.ErrUnsupported
 }
 
 // priceFor 计价（单位：分）＝单价 × 份数。默认 20 分/页，可在系统设置 unit_price 覆盖。

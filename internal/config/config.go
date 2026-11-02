@@ -41,6 +41,10 @@ type PrinterConfig struct {
 	NUp       int    `yaml:"nup"`
 	Grayscale bool   `yaml:"grayscale"`
 	Landscape bool   `yaml:"landscape"`
+
+	// Office 转换相关（可选）
+	SofficePath string `yaml:"sofficePath"` // LibreOffice 可执行路径，空=自动探测
+	MaxConvert  int    `yaml:"maxConvert"`  // 最大并发转换数，<=0 默认 2
 }
 
 type DeviceConfig struct {

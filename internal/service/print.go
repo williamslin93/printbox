@@ -12,7 +12,6 @@ import (
 	"github.com/google/uuid"
 
 	"printbox/internal/discovery"
-	"printbox/internal/pdf"
 	"printbox/internal/printer"
 	"printbox/internal/store"
 )
@@ -43,11 +42,9 @@ func (s *Service) Print(req PrintRequest) (string, error) {
 		return "", err
 	}
 
-	// 图片自动转 PDF
-	if isImage(data) {
-		if data, err = pdf.ImageToPDF(data); err != nil {
-			return "", err
-		}
+	// 统一转为可打印 PDF（图片/Office 自动转换）
+	if data, _, err = s.toPrintablePDF(filename, data); err != nil {
+		return "", err
 	}
 
 	copies := req.Copies
