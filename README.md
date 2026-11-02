@@ -15,14 +15,18 @@
 | **接口打印** | 静默批量打印，标准 JSON 协议 | `POST /print`、`POST /getPrinter` |
 | **本机打印** | 网页上传 PDF/图片直接打印，图片自动转 PDF | 管理面板 |
 | **打印机自动发现** | mDNS 自动发现局域网 IPP/AirPrint 打印机，无需手填 IP | `GET /api/discover` |
+| **打印机管理** | 打印机列表 / 手动添加 / 启用禁用 / 删除 / 备注 | `GET/POST/DELETE /api/printers` |
 | **上传取件** | 上传文件 → 生成 6 位取件码 → 凭码打印 | `POST /upload/single`、`POST /upload/checkPin`、`POST /api/pickup` |
+| **自助打印二维码** | 一键生成顾客扫码打印页二维码，可下载张贴 | `GET /api/qr` |
 | **隔空打印** | 局域网 H5 分享（口令/限次/限时） | `POST /air/*` |
 | **打印日志** | 全部任务/订单记录 | `GET /api/orders` |
 | **记账对账** | 收款码 + 金额 + 实付金额确认 + 统计 + CSV 导出 | `GET /api/summary`、`/api/billing`、`POST /api/pay/confirm` |
+| **账户管理** | 后台密码 / 外网接口 secret_key 查看与重置 | `GET /api/account`、`POST /api/account/*` |
+| **文档存储** | 上传文件占用统计 / 列表 / 删除 / 一键清空 | `GET /api/storage`、`POST /api/storage/cleanup` |
 | **设备管理** | 局域网设备记录 / 禁止 / 激活 | `GET /api/devices` |
 | **图像转 PDF** | 纯 Go 手写 PDF，JPEG/PNG/GIF | `POST /upload/convert` |
 
-> 未实现（依赖 Windows / 第三方云）：虚拟打印机客户端、Office/WPS 原生转化、云外网接口、微信支付、小程序端。
+> 未实现（依赖 Windows / 第三方云）：虚拟打印机客户端、Office/WPS 原生转化、云外网接口、微信支付、小程序端、拖拽式模板设计器。
 
 ---
 
@@ -30,11 +34,11 @@
 
 ### 方式 A：导入预构建镜像（最快，无需编译）
 
-已提供 arm64 镜像包 `printbox-0.1.1-arm64.tar`（内含 `latest` 标签），直接导入：
+已提供 arm64 镜像包 `printbox-0.1.2-arm64.tar`（内含 `latest` 标签），直接导入：
 
 ```bash
 # 1. 把 tar 包传到目标设备任意目录
-docker load -i printbox-0.1.1-arm64.tar
+docker load -i printbox-0.1.2-arm64.tar
 
 # 2. 启动（auto 引擎自动发现打印机，无需填 IP）
 docker run -d --name printbox \

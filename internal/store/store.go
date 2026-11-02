@@ -45,6 +45,20 @@ type Summary struct {
 	PendingVerify int `json:"pending_verify"` // 已支付待对账
 }
 
+// Printer 物理打印机（保存/管理）。
+type Printer struct {
+	ID      string `json:"id"`
+	Name    string `json:"name"`
+	Host    string `json:"host"`
+	IP      string `json:"ip"`
+	Port    int    `json:"port"`
+	Scheme  string `json:"scheme"`
+	Queue   string `json:"queue"`
+	Model   string `json:"model"`
+	Enabled bool   `json:"enabled"`
+	Remark  string `json:"remark"`
+}
+
 const schema = `
 CREATE TABLE IF NOT EXISTS jobs (
 	id TEXT PRIMARY KEY,
@@ -68,7 +82,22 @@ CREATE INDEX IF NOT EXISTS idx_jobs_created ON jobs(created_at);
 CREATE TABLE IF NOT EXISTS settings (
 	key TEXT PRIMARY KEY,
 	value TEXT
-);`
+);
+
+CREATE TABLE IF NOT EXISTS printers (
+	id TEXT PRIMARY KEY,
+	name TEXT,
+	host TEXT DEFAULT '',
+	ip TEXT DEFAULT '',
+	port INTEGER DEFAULT 631,
+	scheme TEXT DEFAULT 'ipp',
+	queue TEXT DEFAULT '',
+	model TEXT DEFAULT '',
+	enabled INTEGER DEFAULT 1,
+	remark TEXT DEFAULT '',
+	created_at INTEGER
+);
+CREATE INDEX IF NOT EXISTS idx_printers_enabled ON printers(enabled);`
 
 // Open 打开（或创建）数据库并初始化表结构。
 func Open(path string) (*Store, error) {
@@ -268,4 +297,75 @@ func scanJob(row *sql.Row) (*Job, error) {
 		return nil, err
 	}
 	return j, nil
+}
+
+// ---- 打印机 ----
+
+const printerCols = `id,name,host,ip,port,scheme,queue,model,enabled,remark`
+
+func scanPrinter(row interface{ Scan(...any) error }) (*Printer, error) {
+	p := &Printer{}
+	var enabled int
+	if err := row.Scan(&p.ID, &p.Name, &p.Host, &p.IP, &p.Port, &p.Scheme, &p.Queue, &p.Model, &enabled, &p.Remark); err != nil {
+		if err == sql.ErrNoRows {
+			return nil, nil
+		}
+		return nil, err
+	}
+	p.Enabled = enabled != 0
+	return p, nil
+}
+
+// UpsertPrinter 新增或更新打印机（按 id 去重）。
+func (s *Store) UpsertPrinter(p *Printer) error {
+	if p.ID == "" {
+		p.ID = p.Name + "@" + p.IP
+	}
+	_, err := s.db.Exec(`INSERT INTO printers (id,name,host,ip,port,scheme,queue,model,enabled,remark,created_at)
+		VALUES (?,?,?,?,?,?,?,?,?,?,?)
+		ON CONFLICT(id) DO UPDATE SET name=excluded.name,host=excluded.host,ip=excluded.ip,port=excluded.port,scheme=excluded.scheme,queue=excluded.queue,model=excluded.model,remark=excluded.remark`,
+		p.ID, p.Name, p.Host, p.IP, p.Port, p.Scheme, p.Queue, p.Model, p.Enabled, p.Remark, time.Now().Unix())
+	return err
+}
+
+// ListPrinters 列出所有打印机。
+func (s *Store) ListPrinters() ([]*Printer, error) {
+	rows, err := s.db.Query(`SELECT ` + printerCols + ` FROM printers ORDER BY created_at ASC`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []*Printer
+	for rows.Next() {
+		p, err := scanPrinter(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, p)
+	}
+	if out == nil {
+		out = []*Printer{}
+	}
+	return out, rows.Err()
+}
+
+// GetPrinter 按 id 查询打印机。
+func (s *Store) GetPrinter(id string) (*Printer, error) {
+	return scanPrinter(s.db.QueryRow(`SELECT `+printerCols+` FROM printers WHERE id=?`, id))
+}
+
+// SetPrinterEnabled 启用/禁用打印机。
+func (s *Store) SetPrinterEnabled(id string, enabled bool) error {
+	v := 0
+	if enabled {
+		v = 1
+	}
+	_, err := s.db.Exec(`UPDATE printers SET enabled=? WHERE id=?`, v, id)
+	return err
+}
+
+// DeletePrinter 删除打印机。
+func (s *Store) DeletePrinter(id string) error {
+	_, err := s.db.Exec(`DELETE FROM printers WHERE id=?`, id)
+	return err
 }

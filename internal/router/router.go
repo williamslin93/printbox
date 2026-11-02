@@ -11,6 +11,7 @@ import (
 
 	"printbox/internal/config"
 	"printbox/internal/service"
+	"printbox/internal/store"
 	"printbox/internal/web"
 )
 
@@ -310,6 +311,34 @@ func New(cfg *config.Config, svc *service.Service) *gin.Engine {
 		}})
 	})
 
+	// ---- 账户管理（管理接口，鉴权）----
+	adminGroup.GET("/api/account", func(c *gin.Context) {
+		c.JSON(http.StatusOK, gin.H{"code": 0, "data": svc.GetAccountInfo()})
+	})
+	adminGroup.POST("/api/account/password", func(c *gin.Context) {
+		var req struct {
+			OldPassword string `json:"old_password"`
+			NewPassword string `json:"new_password"`
+		}
+		if err := c.ShouldBindJSON(&req); err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "参数错误"})
+			return
+		}
+		if err := svc.SetAdminPassword(req.OldPassword, req.NewPassword); err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+			return
+		}
+		c.JSON(http.StatusOK, gin.H{"code": 0})
+	})
+	adminGroup.POST("/api/account/secret", func(c *gin.Context) {
+		key, err := svc.ResetSecretKey()
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+			return
+		}
+		c.JSON(http.StatusOK, gin.H{"code": 0, "data": gin.H{"secret_key": key}})
+	})
+
 	// ---- 扩展：记账 / 设备 / 设置（管理接口，鉴权）----
 	adminGroup.GET("/api/summary", func(c *gin.Context) {
 		sm, err := svc.Summary()
@@ -393,6 +422,91 @@ func New(cfg *config.Config, svc *service.Service) *gin.Engine {
 			return
 		}
 		c.JSON(http.StatusOK, gin.H{"code": 0, "data": gin.H{"path": path}})
+	})
+
+	// ---- 打印机管理（管理接口，鉴权）----
+	adminGroup.GET("/api/printers", func(c *gin.Context) {
+		list, err := svc.ListManagedPrinters()
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+			return
+		}
+		c.JSON(http.StatusOK, gin.H{"code": 0, "data": list})
+	})
+	adminGroup.POST("/api/printers", func(c *gin.Context) {
+		var p store.Printer
+		if err := c.ShouldBindJSON(&p); err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "参数错误: " + err.Error()})
+			return
+		}
+		if err := svc.SavePrinter(&p); err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+			return
+		}
+		c.JSON(http.StatusOK, gin.H{"code": 0})
+	})
+	adminGroup.POST("/api/printers/:id/toggle", func(c *gin.Context) {
+		var req struct {
+			Enabled bool `json:"enabled"`
+		}
+		_ = c.ShouldBindJSON(&req)
+		if err := svc.SetPrinterEnabled(c.Param("id"), req.Enabled); err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+			return
+		}
+		c.JSON(http.StatusOK, gin.H{"code": 0})
+	})
+	adminGroup.DELETE("/api/printers/:id", func(c *gin.Context) {
+		if err := svc.DeletePrinter(c.Param("id")); err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+			return
+		}
+		c.JSON(http.StatusOK, gin.H{"code": 0})
+	})
+
+	// ---- 文档存储管理（管理接口，鉴权）----
+	adminGroup.GET("/api/storage", func(c *gin.Context) {
+		info, err := svc.GetStorageInfo()
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+			return
+		}
+		c.JSON(http.StatusOK, gin.H{"code": 0, "data": info})
+	})
+	adminGroup.POST("/api/storage/cleanup", func(c *gin.Context) {
+		var req struct {
+			OlderThan int `json:"older_than"` // 分钟，<=0 清空全部
+		}
+		_ = c.ShouldBindJSON(&req)
+		count, freed, err := svc.CleanupStorage(req.OlderThan)
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+			return
+		}
+		c.JSON(http.StatusOK, gin.H{"code": 0, "data": gin.H{"deleted": count, "freed": freed}})
+	})
+	adminGroup.DELETE("/api/storage/file", func(c *gin.Context) {
+		if err := svc.DeleteStorageFile(c.Query("name")); err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+			return
+		}
+		c.JSON(http.StatusOK, gin.H{"code": 0})
+	})
+
+	// ---- 二维码生成（管理接口，鉴权）----
+	// 用于自助打印页二维码、隔空分享二维码等。content 为二维码指向的 URL。
+	adminGroup.GET("/api/qr", func(c *gin.Context) {
+		content := c.Query("content")
+		if content == "" {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "缺少 content 参数"})
+			return
+		}
+		png, err := svc.GenerateQRCode(content)
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+			return
+		}
+		c.Data(http.StatusOK, "image/png", png)
 	})
 
 	return r
