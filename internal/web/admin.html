@@ -311,28 +311,26 @@ button.btn-disabled{background:#e5e7eb !important;color:#9ca3af !important;borde
         <div class="idp-panel" id="ip-panel">
           <div class="frow"><label>纸张大小</label>
             <select id="ip-paper" onchange="ipRelayout()">
-              <option value="89x127">5寸 8.9×12.7cm</option>
-              <option value="102x152">6寸 10.2×15.2cm</option>
-              <option value="127x178">7寸 12.7×17.8cm</option>
-              <option value="152x203">8寸 15.2×20.3cm</option>
-              <option value="203x254">10寸 20.3×25.4cm</option>
-              <option value="297x420">A3 29.7×42.0cm</option>
-              <option value="210x297" selected>A4 21.0×29.7cm</option>
-              <option value="148x210">A5 14.8×21.0cm</option>
+              <option value="5寸">5寸 8.9×12.7cm（3R）</option>
+              <option value="6寸">6寸 10.2×15.2cm（4R）</option>
+              <option value="7寸">7寸 12.7×17.8cm（5R）</option>
+              <option value="8寸">8寸 15.2×20.3cm（6R）</option>
+              <option value="10寸">10寸 20.3×25.4cm（8R）</option>
+              <option value="A5">A5 14.8×21.0cm</option>
+              <option value="A4" selected>A4 21.0×29.7cm</option>
+              <option value="A3">A3 29.7×42.0cm</option>
             </select>
           </div>
           <div class="frow"><label>纸张方向</label>
             <div class="seg"><button id="ip-land-v" class="on" onclick="ipSetLand(false)">纵向</button><button id="ip-land-h" onclick="ipSetLand(true)">横向</button></div>
           </div>
           <div class="frow"><label>照片规格</label>
-            <select id="ip-spec" onchange="ipRelayout()">
-              <option value="25x35" selected>一寸 25×35mm</option>
-              <option value="22x32">小一寸 22×32mm</option>
-              <option value="33x48">大一寸 33×48mm</option>
-              <option value="35x45">小二寸 35×45mm</option>
-              <option value="35x49">二寸 35×49mm</option>
-            </select>
+            <select id="ip-spec" onchange="ipSpecChange()"></select>
           </div>
+          <div class="frow" id="ip-custom-row" style="display:none"><label>自定义宽高</label>
+            <span><input type="number" id="ip-cw" value="3.5" min="0.1" max="60" step="0.1" style="width:58px" oninput="ipRelayout()"> × <input type="number" id="ip-ch" value="4.5" min="0.1" max="60" step="0.1" style="width:58px" oninput="ipRelayout()"> cm</span>
+          </div>
+          <div class="frow"><label>规格说明</label><span id="ip-spec-desc" style="font-size:12px;color:var(--muted)">通用证件照</span></div>
           <div class="frow"><label>照片间距</label>
             <span><input type="number" id="ip-gap" value="0.0" min="0" max="5" step="0.1" style="width:60px" oninput="ipRelayout()"> cm</span>
           </div>
@@ -340,7 +338,7 @@ button.btn-disabled{background:#e5e7eb !important;color:#9ca3af !important;borde
             <div class="seg"><button id="ip-rot-v" class="on" onclick="ipSetRot(false)">纵向</button><button id="ip-rot-h" onclick="ipSetRot(true)">横向</button></div>
           </div>
           <div class="frow"><label>照片缩放</label><span id="ip-pz-label" style="font-size:12px;color:var(--muted)">100%</span></div>
-          <div style="margin-bottom:10px"><input type="range" id="ip-pzoom" min="50" max="100" value="100" style="width:100%" oninput="ipSlider()"></div>
+          <div style="margin-bottom:10px"><input type="range" id="ip-pzoom" min="20" max="300" value="100" style="width:100%" oninput="ipSlider()"></div>
           <div class="frow"><label>水平移动</label><span id="ip-ox-label" style="font-size:12px;color:var(--muted)">0</span></div>
           <div style="margin-bottom:10px"><input type="range" id="ip-offx" min="-100" max="100" value="0" style="width:100%" oninput="ipSlider()"></div>
           <div class="frow"><label>垂直移动</label><span id="ip-oy-label" style="font-size:12px;color:var(--muted)">0</span></div>
@@ -358,7 +356,11 @@ button.btn-disabled{background:#e5e7eb !important;color:#9ca3af !important;borde
             <span class="switch"><input type="checkbox" id="ip-paperbg" checked onchange="ipRender()"><i></i></span>
           </div>
           <div class="frow"><label>照片背景</label>
-            <span class="switch"><input type="checkbox" id="ip-photobg" checked onchange="ipRender()"><i></i></span>
+            <select id="ip-photobg" onchange="ipBgChange()"></select>
+          </div>
+          <div class="frow"><label>分割线</label>
+            <span class="switch"><input type="checkbox" id="ip-divider" onchange="ipRender()"><i></i></span>
+            <input type="color" id="ip-divider-color" value="#c8ccd4" style="width:30px;height:24px;border:1px solid var(--border);border-radius:5px;padding:0;background:none" oninput="ipRender()">
           </div>
           <div class="frow"><label>分辨率</label>
             <select id="ip-dpi" onchange="ipRelayout()"><option value="300">300 dpi</option><option value="150">150 dpi</option></select>
@@ -1013,7 +1015,60 @@ async function delFile(name){
 
 /* 证件排版（无限画布工作台） */
 const ipMM = dpi => dpi/25.4; // mm → px
+// 原版规格表（13 个，含像素/分类/描述）
+const IP_SPECS = [
+  {name:'一寸', w:2.5, h:3.5, px:'295×413', cat:'常规证件照', desc:'通用证件照'},
+  {name:'小一寸', w:2.2, h:3.2, px:'260×378', cat:'常规证件照', desc:'驾照、学生证'},
+  {name:'大一寸', w:3.3, h:4.8, px:'390×567', cat:'常规证件照', desc:'护照、港澳通行证'},
+  {name:'小二寸', w:3.5, h:4.5, px:'413×531', cat:'常规证件照', desc:'签证、出入境'},
+  {name:'二寸', w:3.5, h:4.9, px:'413×579', cat:'常规证件照', desc:'简历、毕业证'},
+  {name:'大二寸', w:3.5, h:5.3, px:'413×626', cat:'常规证件照', desc:'简历、职称申报'},
+  {name:'护照', w:3.3, h:4.8, px:'390×567', cat:'特殊证件照', desc:'中国护照'},
+  {name:'美签', w:5.1, h:5.1, px:'600×600', cat:'特殊证件照', desc:'美国签证（方形）'},
+  {name:'日签', w:4.5, h:4.5, px:'531×531', cat:'特殊证件照', desc:'日本签证（方形）'},
+  {name:'驾驶证', w:2.2, h:3.2, px:'260×378', cat:'特殊证件照', desc:'机动车驾驶证'},
+  {name:'社保卡', w:2.6, h:3.2, px:'307×378', cat:'特殊证件照', desc:'社会保障卡'},
+  {name:'教师资格证', w:4.1, h:5.4, px:'484×638', cat:'特殊证件照', desc:'教师资格认定、考试报名'},
+  {name:'自定义', w:3.5, h:4.5, px:'', cat:'自定义', desc:'手动输入宽高'},
+];
+// 原版纸张表（8 个，含 cm）
+const IP_PAPERS = {
+  '5寸':{w:8.9,h:12.7},'6寸':{w:10.2,h:15.2},'7寸':{w:12.7,h:17.8},'8寸':{w:15.2,h:20.3},'10寸':{w:20.3,h:25.4},
+  'A5':{w:14.8,h:21},'A4':{w:21,h:29.7},'A3':{w:29.7,h:42}
+};
+// 原版背景色表（14 色，含用途）
+const IP_BGCOLORS = [
+  {name:'原图', v:'', desc:'保留原图背景'},
+  {name:'白', v:'#FFFFFF', desc:'通用、身份证、驾驶证'},
+  {name:'红', v:'#D9001B', desc:'结婚证、医保、保险'},
+  {name:'蓝', v:'#438EDB', desc:'简历、学生证、毕业证'},
+  {name:'深蓝', v:'#2B7DE9', desc:'护照、签证、职称'},
+  {name:'浅蓝', v:'#6FB7E5', desc:'港澳通行证、居住证'},
+  {name:'正红', v:'#FF0000', desc:'部分考试、临时证件'},
+  {name:'灰', v:'#8A8A8A', desc:'商务、职业照'},
+  {name:'浅灰', v:'#E8E8E8', desc:'浅色职业照'},
+  {name:'米白', v:'#F5F1E8', desc:'艺术照、写真'},
+  {name:'天蓝', v:'#87CEEB', desc:'儿童、学生'},
+  {name:'藏青', v:'#1E3A5F', desc:'高端职业照'},
+  {name:'墨绿', v:'#1F4E3D', desc:'特定机构'},
+  {name:'浅粉', v:'#F8D7DA', desc:'儿童、艺术照'},
+  {name:'浅黄', v:'#FFF8DC', desc:'暖色写真'},
+];
 const ip = {img:null, rotImg:null, rot:false, land:false, zoomView:0.6, panX:80, panY:40, drag:false, sx:0, sy:0};
+
+// 初始化规格/背景下拉
+(function(){
+  const sel=$('ip-spec');
+  let lastCat='';
+  IP_SPECS.forEach(s=>{
+    if(s.cat!==lastCat){ const g=document.createElement('optgroup'); g.label=s.cat; sel.appendChild(g); lastCat=s.cat; }
+    const o=document.createElement('option'); o.value=s.name;
+    o.textContent = s.px ? `${s.name} ${(s.w*10).toFixed(0)}×${(s.h*10).toFixed(0)}mm（${s.px}）` : `${s.name}（手动输入宽高）`;
+    sel.appendChild(o);
+  });
+  const bg=$('ip-photobg');
+  IP_BGCOLORS.forEach(b=>{ const o=document.createElement('option'); o.value=b.v; o.textContent=`${b.name} — ${b.desc}`; bg.appendChild(o); });
+})();
 
 function ipShow(){ requestAnimationFrame(()=>ipFit()); }
 function ipRelayout(){ ipFit(); }
@@ -1025,11 +1080,26 @@ function ipTogglePanel(){
 function ipSetLand(v){ ip.land=v; $('ip-land-v').classList.toggle('on',!v); $('ip-land-h').classList.toggle('on',v); ipFit(); }
 function ipSetRot(v){ ip.rot=v; $('ip-rot-v').classList.toggle('on',!v); $('ip-rot-h').classList.toggle('on',v); ipBuildRot(); ipRender(); }
 
+function ipSpec(){
+  const n=$('ip-spec').value;
+  if(n==='自定义'){ return {name:'自定义', w:(+$('ip-cw').value||3.5), h:(+$('ip-ch').value||4.5)}; }
+  return IP_SPECS.find(s=>s.name===n) || IP_SPECS[0];
+}
+function ipSpecChange(){
+  const n=$('ip-spec').value;
+  const s=IP_SPECS.find(x=>x.name===n);
+  $('ip-spec-desc').textContent = s ? (s.desc||'') : '';
+  $('ip-custom-row').style.display = (n==='自定义') ? '' : 'none';
+  ipRelayout();
+}
+function ipBgChange(){ ipRender(); }
 function ipLayout(){
-  const [pw,ph]=$('ip-paper').value.split('x').map(Number);
-  let wmm=pw, hmm=ph;
+  const p=IP_PAPERS[$('ip-paper').value]||IP_PAPERS['A4'];
+  let wmm=p.w*10, hmm=p.h*10;
   if(ip.land){[wmm,hmm]=[hmm,wmm];}
-  const [spw,sph]=$('ip-spec').value.split('x').map(Number);
+  const spec=ipSpec();
+  let spw=spec.w*10, sph=spec.h*10;
+  if(ip.rot){[spw,sph]=[sph,spw];} // 照片横竖，格子同步
   const gapMm=(+$('ip-gap').value||0)*10;
   const margin=2, cellW=spw+gapMm, cellH=sph+gapMm;
   const cols=Math.max(1,Math.floor((wmm-2*margin+gapMm)/cellW));
@@ -1057,12 +1127,14 @@ function ipRender(){
   if($('ip-paperbg').checked){ ctx.fillStyle='#dbeafe'; ctx.fillRect(0,0,cv.width,cv.height); }
   $('ip-stage').style.transform=`translate(${ip.panX}px,${ip.panY}px) scale(${ip.zoomView})`;
   $('ip-zoom-label').textContent=Math.round(ip.zoomView*100)+'%';
-  const photoBg=$('ip-photobg').checked;
+  const bg=$('ip-photobg').value;           // 照片背景色（换底），空=原图
+  const divider=$('ip-divider').checked;
+  const dividerColor=$('ip-divider-color').value;
   const pzoom=(+$('ip-pzoom').value||100)/100;
   const offx=+$('ip-offx').value||0, offy=+$('ip-offy').value||0;
   for(let r=0;r<L.rows;r++)for(let c=0;c<L.cols;c++){
     const gx=L.ox+c*(L.cw+L.gp), gy=L.oy+r*(L.ch+L.gp);
-    if(photoBg){ ctx.fillStyle='#bfdbfe'; ctx.fillRect(gx,gy,L.cw,L.ch); }
+    if(bg){ ctx.fillStyle=bg; ctx.fillRect(gx,gy,L.cw,L.ch); } // 换底色
     if(ip.rotImg){
       const dw=L.cw*pzoom, dh=L.ch*pzoom;
       const scale=Math.max(dw/ip.rotImg.width, dh/ip.rotImg.height);
@@ -1071,6 +1143,10 @@ function ipRender(){
       const dx=gx+(L.cw-dw)/2 + offx/100*(L.cw-dw)/2;
       const dy=gy+(L.ch-dh)/2 + offy/100*(L.ch-dh)/2;
       ctx.drawImage(ip.rotImg, sx,sy,sw,sh, dx,dy,dw,dh);
+    }
+    if(divider){ // 分割线（照片格子边框）
+      ctx.strokeStyle=dividerColor; ctx.lineWidth=Math.max(1,L.k/300);
+      ctx.strokeRect(gx+.5,gy+.5,L.cw-1,L.ch-1);
     }
     if($('ip-mark').checked){ // 裁切角线
       ctx.strokeStyle=$('ip-mark-color').value; ctx.lineWidth=Math.max(1,L.k/150);
@@ -1084,7 +1160,8 @@ function ipRender(){
       ctx.setLineDash([4,3]); ctx.strokeRect(gx,gy,L.cw,L.ch); ctx.setLineDash([]);
     }
   }
-  $('ip-result').textContent=`${L.cols} × ${L.rows} = ${L.cols*L.rows} 张`;
+  const spec=ipSpec();
+  $('ip-result').textContent=`${L.cols} × ${L.rows} = ${L.cols*L.rows} 张（${spec.name} ${(spec.w*10).toFixed(0)}×${(spec.h*10).toFixed(0)}mm）`;
   ipDrawRulers(L); ipThumb(L);
 }
 function ipDrawRulers(L){
@@ -1166,8 +1243,7 @@ function ipPick(f){
   view.addEventListener('drop',e=>{ e.preventDefault(); const f=e.dataTransfer.files[0]; if(f)ipPick(f); });
   window.addEventListener('resize',()=>{ if($('v-idphoto').classList.contains('on'))ipRender(); });
 })();
-const IP_PAPERS = {'89x127':'5寸','102x152':'6寸','127x178':'7寸','152x203':'8寸','203x254':'10寸','297x420':'A3','210x297':'A4','148x210':'A5'};
-function ipPaperSize(){ return IP_PAPERS[$('ip-paper').value]||'A4'; }
+function ipPaperSize(){ return $('ip-paper').value; }
 async function ipPrint(){
   const b64=$('ip-canvas').toDataURL('image/jpeg',0.92).split(',')[1];
   const r=await api('/print',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
