@@ -5,6 +5,12 @@ services:
     image: printbox:latest
     container_name: printbox
     # 注意：host 网络下不能配 ports，容器直接占用宿主 10081
+    # 存储映射：容器内 /data 存放数据库(printbox.db)与打印文件缓存(uploads/)
+    # 想换存储位置（如外接硬盘/更大分区），把宿主机路径改掉即可：
+    #   - /vol1/1000/printbox-data:/data
+    # 也可拆分映射，单独把「打印文件缓存」挂到独立大目录：
+    #   - ./data:/data
+    #   - /vol1/1000/big-cache:/data/uploads
     volumes:
       - ./data:/data
     environment:
@@ -15,6 +21,10 @@ services:
       # 仅 raw/ipp 引擎需要（auto 模式留空即可，自动发现）
       # - OP_PRINTER_RAW_HOST=192.168.1.100
       # - OP_PRINTER_RAW_PORT=9100
+      # 存储路径（容器内路径，需与上方 volumes 映射对应）
+      # - OP_STORE_PATH=/data/printbox.db   # 数据库文件，默认 /data/printbox.db
+      # - OP_UPLOAD_DIR=/data/uploads       # 打印文件缓存目录，默认 /data/uploads
+      # - OP_CODE_TTL=1440                  # 取件码有效期（分钟），默认 1440
       # 外网接口鉴权 secret_key：取消注释并改成强随机值即可开启鉴权
       # 生成方法：openssl rand -hex 24
       # - OP_SERVER_TOKEN=replace-with-a-random-secret

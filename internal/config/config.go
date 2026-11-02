@@ -135,4 +135,15 @@ func applyEnv(cfg *Config) {
 	if v := os.Getenv("OP_DEVICE_ID"); v != "" {
 		cfg.Device.ID = v
 	}
+	if v := os.Getenv("OP_STORE_PATH"); v != "" {
+		cfg.Store.Path = v
+	}
+	if v := os.Getenv("OP_UPLOAD_DIR"); v != "" {
+		cfg.Upload.Dir = v
+	}
+	if v := os.Getenv("OP_CODE_TTL"); v != "" {
+		if n, err := strconv.Atoi(v); err == nil {
+			cfg.Upload.CodeTTL = n
+		}
+	}
 }

@@ -34,11 +34,11 @@
 
 ### 方式 A：导入预构建镜像（最快，无需编译）
 
-已提供 arm64 镜像包 `printbox-0.1.3-arm64.tar`（内含 `latest` 标签），直接导入：
+已提供 arm64 镜像包 `printbox-0.1.4-arm64.tar`（内含 `latest` 标签），直接导入：
 
 ```bash
 # 1. 把 tar 包传到目标设备任意目录
-docker load -i printbox-0.1.3-arm64.tar
+docker load -i printbox-0.1.4-arm64.tar
 
 # 2. 启动（auto 引擎自动发现打印机，无需填 IP）
 docker run -d --name printbox \
@@ -95,6 +95,29 @@ make build-arm64                 # 产出 bin/printbox-arm64
 > **注意**：`auto` 模式需要 **host 网络**（mDNS 多播在 bridge 网络下受限）。docker-compose 已配置 `network_mode: host`。
 
 > USB 打印机建议先接入宿主 CUPS，再让容器走 `cups` 引擎连宿主 CUPS。
+
+### 存储路径自定义
+
+数据库与打印文件缓存默认在容器内 `/data`（数据库 `printbox.db` + 缓存 `uploads/`），宿主机路径由 compose 的 `volumes` 映射决定：
+
+```yaml
+volumes:
+  # 默认：当前目录 ./data 映射到容器 /data
+  - ./data:/data
+  # 换到外接硬盘 / 更大空间：
+  # - /vol1/1000/printbox-data:/data
+  # 或单独把「打印文件缓存」挂到独立大目录：
+  # - ./data:/data
+  # - /vol1/1000/big-cache:/data/uploads
+```
+
+也可用环境变量改容器内路径（需与上方 volumes 映射对应）：
+
+| 环境变量 | 作用 | 默认值 |
+|---|---|---|
+| `OP_STORE_PATH` | 数据库文件路径 | `/data/printbox.db` |
+| `OP_UPLOAD_DIR` | 打印文件缓存目录 | `/data/uploads` |
+| `OP_CODE_TTL` | 取件码有效期（分钟） | `1440` |
 
 ---
 
