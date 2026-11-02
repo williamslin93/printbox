@@ -9,6 +9,10 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
+// Version 由构建时通过 -ldflags "-X printbox/internal/config.Version=x.y.z" 注入，
+// 默认 "dev" 表示本地开发构建。
+var Version = "dev"
+
 type Config struct {
 	Server  ServerConfig  `yaml:"server"`
 	Printer PrinterConfig `yaml:"printer"`

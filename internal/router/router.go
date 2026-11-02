@@ -30,8 +30,8 @@ func New(cfg *config.Config, svc *service.Service) *gin.Engine {
 		c.Next()
 	})
 
-	// 管理接口鉴权：设置 OP_SERVER_TOKEN 后，保护管理页与 /api/* 写接口。
-	// 顾客扫码打印 / 隔空打印 / 官方打印协议路径保持公开（协议自带 secret_key 或无需鉴权）。
+	// 管理接口鉴权：设置 OP_SERVER_TOKEN 后，保护管理 API（页面本身公开，数据接口鉴权）。
+	// 顾客扫码打印 / 隔空打印 / 打印协议路径保持公开（协议自带 secret_key 或无需鉴权）。
 	authz := func(c *gin.Context) {
 		if !svc.AuthRequest(c.GetHeader("X-Server-Token")) {
 			c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "未授权，请携带正确的 X-Server-Token"})
@@ -41,14 +41,6 @@ func New(cfg *config.Config, svc *service.Service) *gin.Engine {
 	}
 	adminGroup := r.Group("")
 	adminGroup.Use(authz)
-	{
-		adminGroup.GET("/admin", func(c *gin.Context) {
-			c.Data(http.StatusOK, "text/html; charset=utf-8", mustAsset("admin.html"))
-		})
-		adminGroup.GET("/index", func(c *gin.Context) {
-			c.Redirect(http.StatusFound, "/admin")
-		})
-	}
 
 	// 静态文件服务（上传文件、收款码）
 	uploadDir := cfg.Upload.Dir
@@ -63,6 +55,14 @@ func New(cfg *config.Config, svc *service.Service) *gin.Engine {
 	})
 	r.GET("/air/:code", func(c *gin.Context) {
 		c.Data(http.StatusOK, "text/html; charset=utf-8", mustAsset("air.html"))
+	})
+
+	// 管理后台页面（页面公开，数据接口鉴权）
+	r.GET("/admin", func(c *gin.Context) {
+		c.Data(http.StatusOK, "text/html; charset=utf-8", mustAsset("admin.html"))
+	})
+	r.GET("/index", func(c *gin.Context) {
+		c.Redirect(http.StatusFound, "/admin")
 	})
 
 	// 顾客页公开接口：读取收款码与提示语（不含单价/支付模式等设置）
@@ -118,8 +118,8 @@ func New(cfg *config.Config, svc *service.Service) *gin.Engine {
 		c.JSON(http.StatusOK, gin.H{"code": 0, "data": printers})
 	})
 
-	// 自动发现局域网 IPP 打印机
-	r.GET("/api/discover", func(c *gin.Context) {
+	// 自动发现局域网 IPP 打印机（管理接口，鉴权：暴露内网打印机 IP/型号）
+	adminGroup.GET("/api/discover", func(c *gin.Context) {
 		printers, err := svc.DiscoverPrinters()
 		if err != nil {
 			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
@@ -305,7 +305,7 @@ func New(cfg *config.Config, svc *service.Service) *gin.Engine {
 			"device_id": cfg.Device.ID,
 			"model":     cfg.Device.Model,
 			"port":      cfg.Server.Port,
-			"version":   "0.1.0",
+			"version":   config.Version,
 			"edition":   "Lite",
 		}})
 	})

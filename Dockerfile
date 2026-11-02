@@ -10,7 +10,8 @@ RUN go mod download
 COPY . .
 ARG TARGETOS=linux
 ARG TARGETARCH=arm64
-RUN GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -ldflags="-s -w" -o /printbox ./cmd/server
+ARG VERSION=dev
+RUN GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -ldflags="-s -w -X printbox/internal/config.Version=$VERSION" -o /printbox ./cmd/server
 
 FROM scratch
 # CA 证书：下载 https 打印文件（/print 的 url 参数）需要

@@ -205,8 +205,9 @@ POST http://本机IP:10081/getPrinter   → 获取打印机列表</pre>
     </div>
     <button class="mt" onclick="saveBilling()">保存设置</button>
   </div>
-  <div class="panel"><h2>外网鉴权</h2>
-    <div class="row"><label>secret_key</label><input type="text" id="s-token" style="flex:1" placeholder="留空=仅局域网"><span class="hint">修改需重启容器（环境变量 OP_SERVER_TOKEN）</span></div>
+  <div class="panel"><h2>访问令牌（Access Token）</h2>
+    <div class="row"><input type="text" id="s-token" style="flex:1" placeholder="与服务端 OP_SERVER_TOKEN 保持一致"><button onclick="saveToken()">保存令牌</button></div>
+    <div class="hint">服务端设置 OP_SERVER_TOKEN 后，管理接口需携带此令牌。令牌仅保存在浏览器本地（localStorage），用于访问当前后台。</div>
   </div>
 </div>
 
@@ -221,7 +222,18 @@ POST http://本机IP:10081/getPrinter   → 获取打印机列表</pre>
 const $ = id => document.getElementById(id);
 const fmt = n => '¥' + ((n||0)/100).toFixed(2);
 const ts = t => { const d=new Date(t*1000); return (d.getMonth()+1)+'-'+d.getDate()+' '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'); };
-async function api(u,o){ return (await fetch(u,o)).json(); }
+const TOKEN_KEY = 'printbox_token';
+const getToken = () => localStorage.getItem(TOKEN_KEY) || '';
+async function api(u,o){
+  o = o || {};
+  o.headers = Object.assign({}, o.headers, {'X-Server-Token': getToken()});
+  const resp = await fetch(u,o);
+  if (resp.status === 401) {
+    alert('访问令牌无效或未设置，请在「系统设置」页配置访问令牌（与服务端 OP_SERVER_TOKEN 一致）');
+    return {code: 401, error: '未授权'};
+  }
+  return resp.json();
+}
 
 /* 导航 */
 document.querySelectorAll('#nav a').forEach(a => a.onclick = () => {
@@ -299,8 +311,15 @@ async function dev(ip,act){ await api('/api/devices/'+act,{method:'POST',body:'i
 async function loadBilling(){
   const b=(await api('/api/billing')).data||{};
   $('s-mode').value=b.pay_mode||'trust'; $('s-price').value=b.unit_price||20; $('s-notice').value=b.notice||'';
+  $('s-token').value=getToken();
   if(b.wechat_qr){$('s-wimg').src=b.wechat_qr;$('s-wimg').classList.remove('hidden')}
   if(b.alipay_qr){$('s-aimg').src=b.alipay_qr;$('s-aimg').classList.remove('hidden')}
+}
+function saveToken(){
+  const t=$('s-token').value.trim();
+  localStorage.setItem(TOKEN_KEY, t);
+  alert(t?'访问令牌已保存，将在下次请求生效':'已清空访问令牌');
+  loadHome();
 }
 async function uploadQR(t){
   const f=$('s-'+t[0]+'qr').files[0]; if(!f)return;

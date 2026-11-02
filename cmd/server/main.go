@@ -43,7 +43,7 @@ func main() {
 	addr := cfg.Server.Host + ":" + itoa(cfg.Server.Port)
 
 	go func() {
-		log.Printf("PrintBox 启动: http://%s  (设备ID: %s)", addr, cfg.Device.ID)
+		log.Printf("PrintBox v%s 启动: http://%s  (设备ID: %s)", config.Version, addr, cfg.Device.ID)
 		if err := r.Run(addr); err != nil {
 			log.Fatalf("HTTP 服务异常: %v", err)
 		}

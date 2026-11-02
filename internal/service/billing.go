@@ -36,12 +36,18 @@ func (s *Service) SaveBillingSettings(bs *BillingSettings) error {
 }
 
 // PublicBilling 返回顾客页所需的公开记账信息（仅收款码与提示语，不含单价/支付模式等敏感设置）。
-func (s *Service) PublicBilling() (*BillingSettings, error) {
+type PublicBillingInfo struct {
+	WechatQR string `json:"wechat_qr"`
+	AlipayQR string `json:"alipay_qr"`
+	Notice   string `json:"notice"`
+}
+
+func (s *Service) PublicBilling() (*PublicBillingInfo, error) {
 	full, err := s.GetBillingSettings()
 	if err != nil {
 		return nil, err
 	}
-	return &BillingSettings{
+	return &PublicBillingInfo{
 		WechatQR: full.WechatQR,
 		AlipayQR: full.AlipayQR,
 		Notice:   full.Notice,

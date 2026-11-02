@@ -30,11 +30,11 @@
 
 ### 方式 A：导入预构建镜像（最快，无需编译）
 
-已提供 arm64 镜像包 `printbox-0.1.0-arm64.tar`，直接导入：
+已提供 arm64 镜像包 `printbox-0.1.1-arm64.tar`（内含 `latest` 标签），直接导入：
 
 ```bash
 # 1. 把 tar 包传到目标设备任意目录
-docker load -i printbox-0.1.0-arm64.tar
+docker load -i printbox-0.1.1-arm64.tar
 
 # 2. 启动（auto 引擎自动发现打印机，无需填 IP）
 docker run -d --name printbox \
@@ -43,7 +43,7 @@ docker run -d --name printbox \
   -e OP_PRINTER_ENGINE=auto \
   -e OP_PRINTER_NAME=PrintBox \
   --restart unless-stopped \
-  printbox:0.1.0
+  printbox:latest
 
 # 3. 访问 http://设备IP:10081
 ```
@@ -104,7 +104,17 @@ make build-arm64                 # 产出 bin/printbox-arm64
 | **内网穿透** | 无公网 IP | 用 frp / 各类穿透服务把 `10081` 透出 |
 | **反向代理** | 已有域名/网关 | 在 Nginx / Traefik 等反代 `10081` |
 
-外网暴露后，给 `server.token` 设置一个 `secret_key` 即可鉴权。
+外网暴露后，务必设置鉴权：
+
+```bash
+# 生成强随机 secret_key
+openssl rand -hex 24
+
+# 在 docker-compose.yml 取消注释并填入：
+#   - OP_SERVER_TOKEN=<上面生成的值>
+```
+
+设置后，管理接口（`/api/summary`、`/api/orders`、`/api/billing`、`/api/devices` 等）需携带请求头 `X-Server-Token` 才能访问；顾客扫码打印 / 隔空打印 / 上传取件等公开流程不受影响。管理后台页面在「系统设置 → 访问令牌」处填入相同 token 即可。
 
 ---
 
@@ -153,15 +163,28 @@ POST http://设备IP:10081/print
 
 ---
 
-## 七、本地构建
+## 七、本地构建与发布
+
+版本号保存在 `VERSION` 文件，编译时通过 `-ldflags` 注入，`/api/device` 会返回对应版本。
 
 ```bash
+# 查看当前版本
+make version
+
+# 版本号 patch +1（写回 VERSION 文件）
+make bump
+
 # 交叉编译 arm64 二进制（12MB）
 make build-arm64
 
-# 构建 arm64 镜像
-docker buildx build --platform linux/arm64 -t printbox:0.1.0 --load .
+# 构建 arm64 镜像（version + latest 双标签）
+make docker
+
+# 一键发布：bump 版本 + 编译 + 构建镜像 + 打包 tar
+make release
 ```
+
+> 发布产物为 `printbox-<版本>-arm64.tar`（内含 `latest` 标签），`docker load` 后即可直接 `docker compose up -d`。
 
 ---
 
@@ -172,12 +195,17 @@ printbox/
 ├── cmd/server/main.go        # 入口
 ├── internal/
 │   ├── config/               # 配置加载（YAML + 环境变量）
-│   ├── router/               # HTTP 路由（打印 + 扩展）
+│   ├── router/               # HTTP 路由（打印 + 扩展 + 鉴权）
 │   ├── service/              # 业务逻辑（打印/取件/隔空/记账/设备）
-│   ├── printer/              # 打印引擎（file/raw/cups）
+│   ├── printer/              # 打印引擎（file/raw/cups/ipp）
+│   ├── discovery/            # mDNS 打印机自动发现
 │   ├── pdf/                  # 图片转 PDF（纯 Go）
 │   ├── store/                # SQLite 持久化（纯 Go 驱动）
-│   └── web/                  # 内嵌管理面板
+│   └── web/                  # 内嵌管理面板（顾客页/后台/隔空页）
+├── scripts/
+│   ├── bump-version.sh       # 版本号 patch +1
+│   └── release.sh            # 一键发布（bump + 编译 + 打包）
+├── VERSION                   # 当前版本号
 ├── Dockerfile                # 默认镜像（scratch，约 12MB）
 ├── Dockerfile.cups           # CUPS 变体（含 cups-client）
 ├── docker-compose.yml
