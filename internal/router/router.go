@@ -354,9 +354,15 @@ func New(cfg *config.Config, svc *service.Service) *gin.Engine {
 		c.JSON(http.StatusOK, gin.H{"code": 0, "data": sm})
 	})
 
-	// 首页统计图表（近15天趋势 / 打印机使用 / 打印方式）
+	// 首页统计图表（趋势 / 打印机使用 / 打印方式）
 	adminGroup.GET("/api/stats", func(c *gin.Context) {
-		st, err := svc.Stats()
+		days := 15
+		if v := c.Query("days"); v != "" {
+			if n, err := strconv.Atoi(v); err == nil && n > 0 {
+				days = n
+			}
+		}
+		st, err := svc.Stats(days)
 		if err != nil {
 			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 			return
@@ -447,6 +453,9 @@ func New(cfg *config.Config, svc *service.Service) *gin.Engine {
 			return
 		}
 		c.JSON(http.StatusOK, gin.H{"code": 0, "data": list})
+	})
+	adminGroup.GET("/api/printers/status", func(c *gin.Context) {
+		c.JSON(http.StatusOK, gin.H{"code": 0, "data": svc.PrinterStatuses()})
 	})
 	adminGroup.POST("/api/printers", func(c *gin.Context) {
 		var p store.Printer

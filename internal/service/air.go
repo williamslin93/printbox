@@ -125,7 +125,7 @@ func (s *Service) AirUpload(code, password string, data []byte, filename string)
 		ID:        jobID,
 		Filename:  filename,
 		Status:    "printed",
-		Printer:   printerName,
+		Printer:   s.displayPrinterName(printerName),
 		Copies:    1,
 		PaperSize: s.cfg.Printer.PaperSize,
 		PayStatus: "confirmed",

@@ -168,7 +168,7 @@ func (s *Service) InternalUpload(code, filename string, data []byte, paperSize s
 		Filename:  filename,
 		FilePath:  path,
 		Status:    "pending",
-		Printer:   printerName,
+		Printer:   s.displayPrinterName(printerName),
 		Copies:    copies,
 		PaperSize: paperSize,
 		Amount:    0,

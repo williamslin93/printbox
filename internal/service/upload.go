@@ -57,7 +57,7 @@ func (s *Service) createJob(filename, path, paperSize string, copies int) (*stor
 		Filename:  filename,
 		FilePath:  path,
 		Status:    "pending",
-		Printer:   s.cfg.Printer.Name,
+		Printer:   s.displayPrinterName(s.cfg.Printer.Name),
 		Copies:    copies,
 		PaperSize: paperSize,
 		Amount:    s.priceFor(copies),

@@ -93,7 +93,7 @@ func (s *Service) Print(req PrintRequest) (string, error) {
 		ID:        jobID,
 		Filename:  filename,
 		Status:    "printed",
-		Printer:   printerName,
+		Printer:   s.displayPrinterName(printerName),
 		Copies:    copies,
 		PaperSize: paper,
 		Amount:    amount,

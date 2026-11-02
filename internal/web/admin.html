@@ -88,6 +88,23 @@ input[type=range]{accent-color:var(--pri);width:100px}
 .switch i:before{content:'';position:absolute;width:16px;height:16px;left:2px;top:2px;background:#fff;border-radius:50%;transition:.2s}
 .switch input:checked+i{background:var(--pri)}
 .switch input:checked+i:before{transform:translateX(18px)}
+/* 首页图表 */
+.grow{flex:1}
+.chart-head{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.chart-head .label{font-size:14px;font-weight:600}
+.chart-head .seg button{padding:4px 12px}
+canvas.chart{width:100%;display:block;background:#fff}
+.chart-row{display:flex;gap:14px;flex-wrap:wrap}
+.chart-row .panel{flex:1;min-width:320px}
+.chart-tip{position:fixed;z-index:200;background:rgba(17,24,39,.92);color:#fff;font-size:12px;line-height:1.7;padding:8px 11px;border-radius:8px;pointer-events:none;white-space:nowrap;box-shadow:0 4px 14px rgba(0,0,0,.25)}
+/* 队列已处理按钮置灰 */
+button.btn-disabled{background:#e5e7eb !important;color:#9ca3af !important;border:1px solid #e5e7eb !important;cursor:not-allowed;opacity:1}
+/* 证件排版悬浮设置面板 */
+.idp-panel{position:absolute;top:28px;left:28px;z-index:30;background:#fff;border:1px solid var(--border);border-radius:12px;box-shadow:0 8px 30px rgba(0,0,0,.18);padding:14px;max-height:calc(100% - 56px);overflow-y:auto;width:248px}
+.idp-panel.hidden-panel{display:none}
+.idp-panel .frow{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;gap:6px}
+.idp-panel .frow label{font-size:13px;color:var(--text);white-space:nowrap}
+.idp-panel select,.idp-panel input[type=number]{padding:5px 8px;border:1px solid var(--border);border-radius:6px;font-size:13px;max-width:130px}
 @media(max-width:760px){
   body{flex-direction:column}
   aside{width:100%;height:auto;position:static}
@@ -128,27 +145,37 @@ input[type=range]{accent-color:var(--pri);width:100px}
 <div class="view on" id="v-home">
   <div class="pagehead"><h1>系统首页</h1><button class="ghost" onclick="loadHome()">刷新</button></div>
   <div class="cards">
-    <div class="card"><div class="label">今日收入</div><div class="value" id="h-ti">¥0.00</div></div>
-    <div class="card"><div class="label">本月收入</div><div class="value" id="h-mi">¥0.00</div></div>
-    <div class="card"><div class="label">累计收入</div><div class="value" id="h-gi">¥0.00</div></div>
-    <div class="card"><div class="label">今日订单</div><div class="value" id="h-to">0</div></div>
-    <div class="card"><div class="label">待对账</div><div class="value" id="h-pv">0</div></div>
+    <div class="card"><div class="label">🖨️ 打印机</div><div class="value" id="h-printer">0</div></div>
+    <div class="card"><div class="label">🔗 分享数量</div><div class="value" id="h-share">0</div></div>
+    <div class="card"><div class="label">📄 打印次数</div><div class="value" id="h-print">0</div></div>
+    <div class="card"><div class="label">📑 打印份数</div><div class="value" id="h-copy">0</div></div>
   </div>
   <div class="cards">
     <div class="card" style="cursor:pointer" onclick="switchView('local')"><div class="label">📄 普通打印</div><div class="value" style="font-size:15px">选择文件快速打印</div></div>
     <div class="card" style="cursor:pointer" onclick="switchView('local');setTimeout(()=>localSub('priced'),50)"><div class="label">💰 计价打印</div><div class="value" style="font-size:15px">自动计价并打印</div></div>
     <div class="card" style="cursor:pointer" onclick="switchView('idphoto')"><div class="label">🖼️ 证件排版</div><div class="value" style="font-size:15px">快速制证打印</div></div>
   </div>
-  <div class="panel"><h2>打印统计</h2>
-    <div class="row" style="margin-bottom:10px">
-      <label>近15天趋势</label>
-      <button class="ghost" onclick="loadHome()">刷新</button>
-      <span class="hint" id="h-stat-summary"></span>
+  <div class="panel">
+    <div class="chart-head">
+      <span class="label">📈 打印趋势</span>
+      <div class="seg" id="h-days">
+        <button data-d="7" onclick="statDays(this)">近7天</button>
+        <button data-d="15" class="on" onclick="statDays(this)">近15天</button>
+        <button data-d="30" onclick="statDays(this)">近30天</button>
+      </div>
+      <div class="grow"></div>
+      <button class="ghost" onclick="downloadChart('h-trend-cv','打印趋势')" title="下载图表">⬇ 下载</button>
     </div>
-    <div id="h-trend" style="overflow-x:auto"></div>
-    <div style="display:flex;gap:16px;flex-wrap:wrap;margin-top:14px">
-      <div style="flex:1;min-width:260px"><div class="label" style="margin-bottom:6px">打印机使用排行</div><div id="h-printers"></div></div>
-      <div style="flex:1;min-width:260px"><div class="label" style="margin-bottom:6px">打印方式分布</div><div id="h-methods"></div></div>
+    <canvas id="h-trend-cv" class="chart" style="height:300px"></canvas>
+  </div>
+  <div class="chart-row">
+    <div class="panel">
+      <div class="chart-head"><span class="label">🖨️ 打印机</span><div class="grow"></div><button class="ghost" onclick="downloadChart('h-printer-cv','打印机')" title="下载图表">⬇ 下载</button></div>
+      <canvas id="h-printer-cv" class="chart" style="height:260px"></canvas>
+    </div>
+    <div class="panel">
+      <div class="chart-head"><span class="label">🗂️ 打印方式</span><div class="grow"></div><button class="ghost" onclick="downloadChart('h-method-cv','打印方式')" title="下载图表">⬇ 下载</button></div>
+      <canvas id="h-method-cv" class="chart" style="height:260px"></canvas>
     </div>
   </div>
   <div class="panel"><h2>最近订单</h2><div style="overflow-x:auto"><table><thead><tr><th>取件码</th><th>文件</th><th>金额</th><th>实付</th><th>支付</th><th>状态</th><th>时间</th></tr></thead><tbody id="h-orders"></tbody></table></div></div>
@@ -237,7 +264,7 @@ input[type=range]{accent-color:var(--pri);width:100px}
     <div class="row mt">
       <label>打印机</label><select id="l-printer" style="min-width:160px"><option value="">默认打印机</option></select>
       <label>纸张</label>
-      <select id="l-paper"><option>A4</option><option>A5</option><option>A3</option><option>80mm</option></select>
+      <select id="l-paper"><option value="A4">A4 21.0×29.7cm</option><option value="A5">A5 14.8×21.0cm</option><option value="A3">A3 29.7×42.0cm</option><option value="5寸">5寸 8.9×12.7cm</option><option value="6寸">6寸 10.2×15.2cm</option><option value="7寸">7寸 12.7×17.8cm</option><option value="8寸">8寸 15.2×20.3cm</option><option value="10寸">10寸 20.3×25.4cm</option><option value="80mm">80mm</option></select>
       <label>份数</label><input type="number" id="l-copies" value="1" style="width:70px" min="1">
       <label>双面</label><select id="l-duplex" style="width:80px"><option value="">否</option><option value="1">是</option></select>
       <label>色彩</label><select id="l-color" style="width:80px"><option value="">黑白</option><option value="1">彩色</option></select>
@@ -256,13 +283,14 @@ input[type=range]{accent-color:var(--pri);width:100px}
   </div>
 </div>
 
-<!-- 证件排版（无限画布工作台） -->
+<!-- 证件排版（无限画布工作台，悬浮调整栏） -->
 <div class="view" id="v-idphoto">
   <div class="idp">
     <div class="idp-top">
       <button class="ghost" onclick="switchView('local')">← 返回</button>
       <span style="font-weight:700">证件排版</span>
       <div class="grow"></div>
+      <button class="ghost" id="ip-panel-toggle" onclick="ipTogglePanel()">⚙ 排版设置</button>
       <button class="ghost" onclick="ipZoomBy(0.9)">−</button>
       <span id="ip-zoom-label" style="font-size:13px;width:46px;text-align:center">60%</span>
       <button class="ghost" onclick="ipZoomBy(1.1)">＋</button>
@@ -272,72 +300,73 @@ input[type=range]{accent-color:var(--pri);width:100px}
       <button onclick="ipPrint()">打印</button>
     </div>
     <div class="idp-main">
-      <!-- 左侧设置 -->
-      <div class="idp-left">
-        <div class="frow"><label>纸张大小</label>
-          <select id="ip-paper" onchange="ipRelayout()">
-            <option value="89x127" selected>5寸</option>
-            <option value="102x152">6寸</option>
-            <option value="210x297">A4</option>
-          </select>
-        </div>
-        <div class="frow"><label>纸张方向</label>
-          <div class="seg"><button id="ip-land-v" class="on" onclick="ipSetLand(false)">纵向</button><button id="ip-land-h" onclick="ipSetLand(true)">横向</button></div>
-        </div>
-        <div class="frow"><label>照片规格</label>
-          <select id="ip-spec" onchange="ipRelayout()">
-            <option value="25x35" selected>一寸</option>
-            <option value="35x49">二寸</option>
-            <option value="33x48">小二寸</option>
-          </select>
-        </div>
-        <div class="frow"><label>照片间距</label>
-          <input type="number" id="ip-gap" value="0.0" min="0" max="5" step="0.1" style="width:70px" onchange="ipRelayout()"> <span style="font-size:12px;color:var(--muted)">cm</span>
-        </div>
-        <div class="frow"><label>裁切角线</label>
-          <span class="switch"><input type="checkbox" id="ip-mark" checked onchange="ipRender()"><i></i></span>
-        </div>
-        <div class="frow"><label>角线颜色</label>
-          <input type="color" id="ip-mark-color" value="#999999" style="width:34px;height:26px;border:1px solid var(--border);border-radius:6px;padding:0;background:none" onchange="ipRender()">
-        </div>
-        <div class="frow"><label>裁切虚线</label>
-          <span class="switch"><input type="checkbox" id="ip-dash" onchange="ipRender()"><i></i></span>
-        </div>
-        <div class="frow"><label>纸张背景</label>
-          <span class="switch"><input type="checkbox" id="ip-paperbg" checked onchange="ipRender()"><i></i></span>
-        </div>
-        <div class="frow"><label>分辨率</label>
-          <select id="ip-dpi" onchange="ipRelayout()"><option value="300">300 dpi</option><option value="150">150 dpi</option></select>
-        </div>
-        <div class="frow"><label>排版结果</label><span id="ip-result" style="color:var(--danger);font-weight:700">3 × 3 = 9 张</span></div>
-        <div style="margin-top:8px"><input type="file" id="ip-file" accept="image/*" onchange="ipPick(this.files[0])" style="display:none">
-          <button class="ghost" style="width:100%" onclick="$('ip-file').click()">🖼️ 选择证件照片</button>
-        </div>
-      </div>
       <!-- 画布区 -->
       <div class="idp-view" id="ip-view">
         <canvas class="ruler ruler-top" id="ip-ruler-top"></canvas>
         <canvas class="ruler ruler-left" id="ip-ruler-left"></canvas>
         <div class="idp-stage" id="ip-stage"><canvas id="ip-canvas"></canvas></div>
-        <div class="idp-empty-tip" id="ip-tip">点击左侧「选择证件照片」，或直接把图片拖入此处</div>
+        <div class="idp-empty-tip" id="ip-tip">点击右上角「排版设置」选择照片，或直接把图片拖入此处</div>
         <div class="idp-thumb"><canvas id="ip-thumb" width="120" height="160"></canvas></div>
-      </div>
-      <!-- 右侧面板 -->
-      <div class="idp-right">
-        <div class="frow"><label>照片方向</label>
-          <div class="seg"><button id="ip-rot-v" class="on" onclick="ipSetRot(false)">纵向</button><button id="ip-rot-h" onclick="ipSetRot(true)">横向</button></div>
-        </div>
-        <div class="frow"><label>照片背景</label>
-          <span class="switch"><input type="checkbox" id="ip-photobg" checked onchange="ipRender()"><i></i></span>
-        </div>
-        <div style="margin-bottom:10px"><div class="frow" style="margin-bottom:4px"><label>照片缩放</label><span id="ip-pz-label" style="font-size:12px;color:var(--muted)">100%</span></div>
-          <input type="range" id="ip-pzoom" min="50" max="100" value="100" style="width:100%" oninput="ipSlider()">
-        </div>
-        <div style="margin-bottom:10px"><div class="frow" style="margin-bottom:4px"><label>水平移动</label><span id="ip-ox-label" style="font-size:12px;color:var(--muted)">0</span></div>
-          <input type="range" id="ip-offx" min="-100" max="100" value="0" style="width:100%" oninput="ipSlider()">
-        </div>
-        <div style="margin-bottom:10px"><div class="frow" style="margin-bottom:4px"><label>垂直移动</label><span id="ip-oy-label" style="font-size:12px;color:var(--muted)">0</span></div>
-          <input type="range" id="ip-offy" min="-100" max="100" value="0" style="width:100%" oninput="ipSlider()">
+        <!-- 悬浮调整栏 -->
+        <div class="idp-panel" id="ip-panel">
+          <div class="frow"><label>纸张大小</label>
+            <select id="ip-paper" onchange="ipRelayout()">
+              <option value="89x127">5寸 8.9×12.7cm</option>
+              <option value="102x152">6寸 10.2×15.2cm</option>
+              <option value="127x178">7寸 12.7×17.8cm</option>
+              <option value="152x203">8寸 15.2×20.3cm</option>
+              <option value="203x254">10寸 20.3×25.4cm</option>
+              <option value="297x420">A3 29.7×42.0cm</option>
+              <option value="210x297" selected>A4 21.0×29.7cm</option>
+              <option value="148x210">A5 14.8×21.0cm</option>
+            </select>
+          </div>
+          <div class="frow"><label>纸张方向</label>
+            <div class="seg"><button id="ip-land-v" class="on" onclick="ipSetLand(false)">纵向</button><button id="ip-land-h" onclick="ipSetLand(true)">横向</button></div>
+          </div>
+          <div class="frow"><label>照片规格</label>
+            <select id="ip-spec" onchange="ipRelayout()">
+              <option value="25x35" selected>一寸 25×35mm</option>
+              <option value="22x32">小一寸 22×32mm</option>
+              <option value="33x48">大一寸 33×48mm</option>
+              <option value="35x45">小二寸 35×45mm</option>
+              <option value="35x49">二寸 35×49mm</option>
+            </select>
+          </div>
+          <div class="frow"><label>照片间距</label>
+            <span><input type="number" id="ip-gap" value="0.0" min="0" max="5" step="0.1" style="width:60px" oninput="ipRelayout()"> cm</span>
+          </div>
+          <div class="frow"><label>照片方向</label>
+            <div class="seg"><button id="ip-rot-v" class="on" onclick="ipSetRot(false)">纵向</button><button id="ip-rot-h" onclick="ipSetRot(true)">横向</button></div>
+          </div>
+          <div class="frow"><label>照片缩放</label><span id="ip-pz-label" style="font-size:12px;color:var(--muted)">100%</span></div>
+          <div style="margin-bottom:10px"><input type="range" id="ip-pzoom" min="50" max="100" value="100" style="width:100%" oninput="ipSlider()"></div>
+          <div class="frow"><label>水平移动</label><span id="ip-ox-label" style="font-size:12px;color:var(--muted)">0</span></div>
+          <div style="margin-bottom:10px"><input type="range" id="ip-offx" min="-100" max="100" value="0" style="width:100%" oninput="ipSlider()"></div>
+          <div class="frow"><label>垂直移动</label><span id="ip-oy-label" style="font-size:12px;color:var(--muted)">0</span></div>
+          <div style="margin-bottom:10px"><input type="range" id="ip-offy" min="-100" max="100" value="0" style="width:100%" oninput="ipSlider()"></div>
+          <div class="frow"><label>裁切角线</label>
+            <span class="switch"><input type="checkbox" id="ip-mark" checked onchange="ipRender()"><i></i></span>
+          </div>
+          <div class="frow"><label>角线颜色</label>
+            <input type="color" id="ip-mark-color" value="#999999" style="width:34px;height:26px;border:1px solid var(--border);border-radius:6px;padding:0;background:none" oninput="ipRender()">
+          </div>
+          <div class="frow"><label>裁切虚线</label>
+            <span class="switch"><input type="checkbox" id="ip-dash" onchange="ipRender()"><i></i></span>
+          </div>
+          <div class="frow"><label>纸张背景</label>
+            <span class="switch"><input type="checkbox" id="ip-paperbg" checked onchange="ipRender()"><i></i></span>
+          </div>
+          <div class="frow"><label>照片背景</label>
+            <span class="switch"><input type="checkbox" id="ip-photobg" checked onchange="ipRender()"><i></i></span>
+          </div>
+          <div class="frow"><label>分辨率</label>
+            <select id="ip-dpi" onchange="ipRelayout()"><option value="300">300 dpi</option><option value="150">150 dpi</option></select>
+          </div>
+          <div class="frow"><label>排版结果</label><span id="ip-result" style="color:var(--danger);font-weight:700">3 × 3 = 9 张</span></div>
+          <div style="margin-top:8px"><input type="file" id="ip-file" accept="image/*" onchange="ipPick(this.files[0])" style="display:none">
+            <button class="ghost" style="width:100%" onclick="$('ip-file').click()">🖼️ 选择证件照片</button>
+          </div>
         </div>
       </div>
     </div>
@@ -367,10 +396,10 @@ input[type=range]{accent-color:var(--pri);width:100px}
 <!-- 打印机管理 -->
 <div class="view" id="v-printers">
   <div class="pagehead"><h1>打印机管理</h1>
-    <div class="row"><button class="ghost" onclick="discoverAndSave()">🔍 扫描并保存局域网打印机</button><button onclick="addPrinter()">＋ 手动添加</button></div>
+    <div class="row"><button class="ghost" onclick="refreshPrinterStatus()">📡 检测在线状态</button><button class="ghost" onclick="discoverAndSave()">🔍 扫描并保存局域网打印机</button><button onclick="addPrinter()">＋ 手动添加</button></div>
   </div>
   <div class="panel"><h2>已保存打印机</h2>
-    <div style="overflow-x:auto"><table><thead><tr><th>名称</th><th>IP</th><th>端口</th><th>协议</th><th>型号</th><th>状态</th><th>备注</th><th>操作</th></tr></thead><tbody id="p-list"></tbody></table></div>
+    <div style="overflow-x:auto"><table><thead><tr><th>名称 / 型号</th><th>IP</th><th>端口</th><th>协议</th><th>在线状态</th><th>启用</th><th>备注</th><th>操作</th></tr></thead><tbody id="p-list"></tbody></table></div>
   </div>
 </div>
 
@@ -481,39 +510,159 @@ function switchView(v){
 
 /* 首页 */
 let publicBase = location.origin;
+let statDaysVal = 15;
+const SERIES = [
+  {key:'self', name:'自助打印', color:'#2563eb'},
+  {key:'interface', name:'接口打印', color:'#16a34a'},
+  {key:'air', name:'隔空打印', color:'#d97706'},
+  {key:'internal', name:'内部通道', color:'#dc2626'},
+];
+const chartTip = document.createElement('div');
+chartTip.className='chart-tip'; chartTip.style.display='none';
+document.body.appendChild(chartTip);
+
 async function loadHome(){
-  const d = (await api('/api/summary')).data||{};
-  $('h-ti').textContent=fmt(d.today_income); $('h-mi').textContent=fmt(d.month_income);
-  $('h-gi').textContent=fmt(d.total_income); $('h-to').textContent=d.today_orders||0; $('h-pv').textContent=d.pending_verify||0;
   const list=(await api('/api/orders')).data||[];
   $('h-orders').innerHTML=list.slice(0,8).map(o=>`<tr><td>${o.code||'-'}</td><td>${o.filename||''}</td><td>${fmt(o.amount)}</td><td>${o.paid_amount>0?fmt(o.paid_amount):'-'}</td><td><span class="tag ${o.pay_status}">${{unpaid:'待支付',paid:'待对账',confirmed:'已确认'}[o.pay_status]}</span></td><td><span class="tag printed">${o.status}</span></td><td>${ts(o.created_at)}</td></tr>`).join('');
   const dev=(await api('/api/device')).data||{};
   publicBase=(dev.public_url||location.origin).replace(/\/+$/,'');
   $('h-url').value = publicBase + '/';
   $('h-qr').src = '/api/qr?content=' + encodeURIComponent(publicBase + '/');
-  renderStats((await api('/api/stats')).data||{});
+  await loadStats();
+}
+async function loadStats(){
+  const st=(await api('/api/stats?days='+statDaysVal)).data||{};
+  $('h-printer').textContent=st.printer_count||0;
+  $('h-share').textContent=st.share_count||0;
+  $('h-print').textContent=st.print_count||0;
+  $('h-copy').textContent=st.copy_count||0;
+  renderStats(st);
+}
+function statDays(btn){
+  statDaysVal=+btn.dataset.d;
+  document.querySelectorAll('#h-days button').forEach(b=>b.classList.toggle('on',b===btn));
+  loadStats();
+}
+
+/* ---- 图表绘制（纯 canvas，自适应 + tooltip + 下载）---- */
+function prepCv(id, H){
+  const cv=$(id); if(!cv)return null;
+  const dpr=window.devicePixelRatio||1;
+  const W=Math.max(280, cv.clientWidth||cv.parentElement.clientWidth-32);
+  cv.width=Math.round(W*dpr); cv.height=Math.round(H*dpr);
+  cv.style.height=H+'px';
+  const ctx=cv.getContext('2d'); ctx.setTransform(dpr,0,0,dpr,0,0);
+  return {cv,ctx,W,H};
+}
+function niceMax(v){
+  if(v<=0)return 1;
+  const mag=Math.pow(10,Math.floor(Math.log10(v)));
+  const norm=v/mag;
+  const step=norm<=1?1:norm<=2?2:norm<=5?5:10;
+  return step*mag;
+}
+function drawGrid(ctx,W,H,padL,padT,padB,padR,max){
+  const rows=4;
+  ctx.strokeStyle='#eef0f3'; ctx.fillStyle='#9ca3af'; ctx.font='10px sans-serif';
+  for(let g=0;g<=rows;g++){
+    const vv=max*g/rows;
+    const yy=padT+(H-padT-padB)*g/rows;
+    ctx.beginPath(); ctx.moveTo(padL,yy); ctx.lineTo(W-padR,yy); ctx.stroke();
+    ctx.textAlign='right'; ctx.fillText(String(Math.round(vv)),padL-6,yy+3);
+  }
+  ctx.textAlign='left';
+}
+function bindTip(cv, hit){
+  cv.onmousemove=e=>{
+    const r=cv.getBoundingClientRect();
+    const info=hit(e.clientX-r.left, e.clientY-r.top);
+    if(info){ chartTip.innerHTML=info; chartTip.style.display='block';
+      chartTip.style.left=Math.min(e.clientX+14, window.innerWidth-180)+'px';
+      chartTip.style.top=Math.min(e.clientY+14, window.innerHeight-90)+'px';
+    } else chartTip.style.display='none';
+  };
+  cv.onmouseleave=()=>chartTip.style.display='none';
+}
+function drawLineChart(st){
+  const P=prepCv('h-trend-cv',300); if(!P)return;
+  const {cv,ctx,W,H}=P;
+  const padL=34,padR=10,padT=22,padB=24;
+  const trend=st.trend||[]; const n=trend.length||1;
+  const max=niceMax(Math.max(1,...trend.map(p=>p.self+p.interface+p.air+p.internal)));
+  drawGrid(ctx,W,H,padL,padT,padB,padR,max);
+  const x=i=>n===1?padL+(W-padL-padR)/2:padL+(W-padL-padR)*i/(n-1);
+  const y=v=>padT+(H-padT-padB)*(1-v/max);
+  // 图例
+  let lx=padL; ctx.font='11px sans-serif';
+  SERIES.forEach(s=>{ ctx.fillStyle=s.color; ctx.fillRect(lx,6,8,8); ctx.fillStyle='#6b7280'; ctx.fillText(s.name,lx+11,14); lx+=ctx.measureText(s.name).width+30; });
+  // 折线
+  SERIES.forEach(s=>{
+    ctx.strokeStyle=s.color; ctx.lineWidth=2; ctx.beginPath();
+    trend.forEach((p,i)=>{ const px=x(i),py=y(p[s.key]||0); i===0?ctx.moveTo(px,py):ctx.lineTo(px,py); });
+    ctx.stroke();
+    trend.forEach((p,i)=>{ ctx.fillStyle=s.color; ctx.beginPath(); ctx.arc(x(i),y(p[s.key]||0),2.5,0,7); ctx.fill(); });
+  });
+  // X 轴日期
+  ctx.fillStyle='#9ca3af'; ctx.font='9px sans-serif'; ctx.textAlign='center';
+  const step=Math.max(1,Math.ceil(n/12));
+  trend.forEach((p,i)=>{ if(i%step===0)ctx.fillText(p.date,x(i),H-padB+12); });
+  bindTip(cv,(mx,my)=>{
+    let best=null,bd=1e9;
+    trend.forEach((p,i)=>{ const d=Math.abs(mx-x(i)); if(d<bd){bd=d;best=i;} });
+    if(best===null||bd>40)return null;
+    const p=trend[best];
+    let rows=SERIES.map(s=>`<span style="color:${s.color}">●</span> ${s.name}：<b>${p[s.key]||0}</b>`).join('<br>');
+    return `<b>${p.date}</b><br>${rows}`;
+  });
+}
+function drawBarChart(id, items, color){
+  const P=prepCv(id,260); if(!P)return;
+  const {cv,ctx,W,H}=P;
+  const padL=34,padR=10,padT=10,padB=40;
+  const data=items||[];
+  if(!data.length){
+    ctx.fillStyle='#9ca3af'; ctx.font='13px sans-serif'; ctx.textAlign='center';
+    ctx.fillText('暂无数据',W/2,H/2);
+    return;
+  }
+  const max=niceMax(Math.max(1,...data.map(o=>o.count)));
+  drawGrid(ctx,W,H,padL,padT,padB,padR,max);
+  const bw=Math.min(46,(W-padL-padR)/data.length*0.6);
+  const gap=(W-padL-padR)/data.length;
+  const bars=data.map((o,i)=>{
+    const cx=padL+gap*i+gap/2;
+    const bh=(H-padT-padB)*(o.count/max);
+    const g=ctx.createLinearGradient(0,H-padB-bh,0,H-padB);
+    g.addColorStop(0,color); g.addColorStop(1,color+'99');
+    ctx.fillStyle=g; ctx.fillRect(cx-bw/2,H-padB-bh,bw,bh);
+    ctx.fillStyle='#6b7280'; ctx.font='11px sans-serif'; ctx.textAlign='center';
+    const label=o.name.length>6?o.name.slice(0,6)+'…':o.name;
+    ctx.save(); ctx.translate(cx,H-padB+8); ctx.rotate(-Math.PI/6);
+    ctx.fillText(label,0,0); ctx.restore();
+    return {cx,bw,bh,name:o.name,count:o.count};
+  });
+  bindTip(cv,(mx,my)=>{
+    for(const b of bars){
+      if(mx>=b.cx-bw/2&&mx<=b.cx+bw/2&&my>=H-padB-b.bh&&my<=H-padB){
+        return `<b>${b.name}</b><br>打印份数：<b>${b.count}</b>`;
+      }
+    }
+    return null;
+  });
 }
 function renderStats(st){
-  $('h-stat-summary').textContent=`今日打印 ${st.today_copies||0} 份 · 累计 ${st.total_copies||0} 份 · 打印机 ${st.printer_count||0} 台`;
-  const trend=st.trend||[];
-  const W=720,H=180,padL=30,padB=22,padT=8,padR=8;
-  const max=Math.max(1,...trend.map(p=>p.self+p.interface+p.air+p.internal));
-  const n=trend.length||1;
-  const x=i=>padL+(W-padL-padR)*i/(n-1);
-  const y=v=>H-padB-(H-padT-padB)*v/max;
-  const lines=[['self','#2563eb','自助'],['interface','#16a34a','接口/本机'],['air','#d97706','隔空'],['internal','#dc2626','内部']];
-  let svg=`<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" style="max-width:100%">`;
-  for(let g=0;g<=4;g++){const vv=max*g/4,yy=y(vv);svg+=`<line x1="${padL}" y1="${yy}" x2="${W-padR}" y2="${yy}" stroke="#eee"/><text x="${padL-6}" y="${yy+3}" font-size="10" fill="#999" text-anchor="end">${Math.round(vv)}</text>`;}
-  lines.forEach(([k,c])=>{let pts=trend.map((p,i)=>x(i)+','+y(p[k])).join(' ');svg+=`<polyline points="${pts}" fill="none" stroke="${c}" stroke-width="2"/>`;});
-  trend.forEach((p,i)=>{if(i%2===0)svg+=`<text x="${x(i)}" y="${H-8}" font-size="9" fill="#999" text-anchor="middle">${p.date}</text>`;});
-  svg+='</svg>';
-  svg+='<div class="row" style="font-size:12px;margin-top:4px">'+lines.map(([k,c,nm])=>`<span style="color:${c}">● ${nm}</span>`).join(' ')+'</div>';
-  $('h-trend').innerHTML=svg;
-  const pu=st.printer_usage||[], pmax=Math.max(1,...pu.map(o=>o.count));
-  $('h-printers').innerHTML=pu.map(o=>`<div class="row" style="margin-bottom:6px"><span style="width:110px;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${o.name}">${o.name}</span><div style="flex:1;background:#eef;border-radius:4px;height:14px"><div style="width:${o.count/pmax*100}%;background:#2563eb;height:14px;border-radius:4px"></div></div><span style="width:40px;text-align:right;font-size:12px">${o.count}</span></div>`).join('')||'<span class="hint">暂无数据</span>';
-  const mt=st.methods||[], mmax=Math.max(1,...mt.map(o=>o.count));
-  $('h-methods').innerHTML=mt.map(o=>`<div class="row" style="margin-bottom:6px"><span style="width:110px;font-size:12px">${o.name}</span><div style="flex:1;background:#f0fdf4;border-radius:4px;height:14px"><div style="width:${o.count/mmax*100}%;background:#16a34a;height:14px;border-radius:4px"></div></div><span style="width:40px;text-align:right;font-size:12px">${o.count}</span></div>`).join('')||'<span class="hint">暂无数据</span>';
+  window.__lastStats=st;
+  drawLineChart(st);
+  drawBarChart('h-printer-cv', st.printer_usage||[], '#2563eb');
+  drawBarChart('h-method-cv', st.methods||[], '#16a34a');
 }
+function downloadChart(id, name){
+  const cv=$(id); if(!cv)return;
+  const a=document.createElement('a');
+  a.href=cv.toDataURL('image/png');
+  a.download=name+'.png'; a.click();
+}
+window.addEventListener('resize',()=>{ if($('v-home').classList.contains('on'))renderStats(window.__lastStats||{}); });
 function copyUrl(){ $('h-url').select(); document.execCommand('copy'); alert('已复制，可生成二维码贴在打印机旁'); }
 function downloadQR(){
   const a=document.createElement('a');
@@ -656,10 +805,16 @@ async function loadOrders(){
   const list=(await api('/api/queue?status='+encodeURIComponent(queueStatus)+'&pay_status='+encodeURIComponent($('o-payfilter').value))).data||[];
   $('o-list').innerHTML=list.map(o=>{
     let ops='';
+    // 支付按钮：已确认后不再显示操作
     if(o.pay_status==='unpaid') ops+=`<button class="ghost" onclick="payOp('${o.id}','paid')">标记已付</button>`;
     else if(o.pay_status==='paid') ops+=`<button class="ghost" onclick="payOp('${o.id}','confirm')">确认到账</button>`;
-    if(o.status==='pending'||o.status==='failed'||o.status==='rejected'){
+    // 队列审核按钮：已处理（已打印/已拒绝）置灰
+    if(o.status==='pending'||o.status==='failed'){
       ops+=`<button class="ok" onclick="queueOp('${o.id}','approve')">允许打印</button><button class="danger" onclick="queueOp('${o.id}','reject')">拒绝</button>`;
+    }else if(o.status==='rejected'){
+      ops+=`<button class="ok" onclick="queueOp('${o.id}','approve')">允许打印</button><button class="btn-disabled" disabled>已拒绝</button>`;
+    }else if(o.status==='printed'){
+      ops+=`<button class="btn-disabled" disabled>已允许</button><button class="btn-disabled" disabled>已打印</button>`;
     }
     return `<tr><td>${o.code||'-'}</td><td>${o.filename||''}</td><td>${srcName(o.pay_method)}</td><td>${o.printer||'-'}</td><td>${o.copies}</td><td>${o.landscape?'是':'否'}</td><td>${o.color?'彩色':'黑白'}</td><td>${o.duplex?'双面':'单面'}</td><td>${o.paper_size||''}</td><td>${o.amount>0?fmt(o.amount):'免费'}</td><td><span class="tag ${o.pay_status}">${{unpaid:'待支付',paid:'待对账',confirmed:'已确认'}[o.pay_status]}</span></td><td><span class="tag ${o.status==='printed'?'confirmed':o.status==='rejected'?'unpaid':'paid'}">${stTag(o.status)}</span></td><td>${ts(o.created_at)}</td><td>${ops}</td></tr>`;
   }).join('')||'<tr><td colspan=11 class="hint">暂无数据</td></tr>';
@@ -788,12 +943,29 @@ function renderApi(){
 }`;
 }
 async function loadPrinters(){
-  const list=(await api('/api/printers')).data||[];
-  $('p-list').innerHTML=list.map(p=>`<tr>
-    <td>${p.name||''}</td><td>${p.ip||'-'}</td><td>${p.port}</td><td>${p.scheme||'ipp'}</td><td>${p.model||'-'}</td>
-    <td><span class="tag ${p.enabled?'confirmed':'unpaid'}">${p.enabled?'启用':'禁用'}</span></td><td>${p.remark||'-'}</td>
-    <td><button class="ghost" onclick="togglePrinter('${p.id}',${!p.enabled})">${p.enabled?'禁用':'启用'}</button><button class="danger" onclick="delPrinter('${p.id}')">删除</button></td>
-  </tr>`).join('')||'<tr><td colspan=8 class="hint">暂无打印机，点右上角「扫描并保存」或「手动添加」</td></tr>';
+  const [lr, sr]=await Promise.all([api('/api/printers'), api('/api/printers/status')]);
+  const list=lr.data||[];
+  const stMap={}; (sr.data||[]).forEach(s=>stMap[s.id]=s.online);
+  $('p-list').innerHTML=list.map(p=>{
+    const showName=p.model||p.name||p.ip||'-';
+    const on=stMap[p.id];
+    const onlineTag=on===undefined?'<span class="tag printed">检测中</span>':on?`<span class="tag confirmed">● 在线</span>`:`<span class="tag unpaid">○ 离线</span>`;
+    return `<tr>
+      <td title="${p.model||p.name||''}">${showName}</td><td>${p.ip||'-'}</td><td>${p.port}</td><td>${p.scheme||'ipp'}</td>
+      <td>${onlineTag}</td>
+      <td><span class="tag ${p.enabled?'confirmed':'unpaid'}">${p.enabled?'启用':'禁用'}</span></td><td>${p.remark||'-'}</td>
+      <td><button class="ghost" onclick="togglePrinter('${p.id}',${!p.enabled})">${p.enabled?'禁用':'启用'}</button><button class="danger" onclick="delPrinter('${p.id}')">删除</button></td>
+    </tr>`;
+  }).join('')||'<tr><td colspan=8 class="hint">暂无打印机，点右上角「扫描并保存」或「手动添加」</td></tr>';
+}
+async function refreshPrinterStatus(){
+  const lr=await api('/api/printers');
+  const list=lr.data||[];
+  const sr=await api('/api/printers/status');
+  const stMap={}; (sr.data||[]).forEach(s=>stMap[s.id]=s.online);
+  const on=list.filter(p=>stMap[p.id]).length;
+  alert('在线检测完成：'+on+'/'+list.length+' 台在线');
+  loadPrinters();
 }
 async function discoverAndSave(){
   const r=await api('/api/discover');
@@ -844,6 +1016,12 @@ const ipMM = dpi => dpi/25.4; // mm → px
 const ip = {img:null, rotImg:null, rot:false, land:false, zoomView:0.6, panX:80, panY:40, drag:false, sx:0, sy:0};
 
 function ipShow(){ requestAnimationFrame(()=>ipFit()); }
+function ipRelayout(){ ipFit(); }
+function ipTogglePanel(){
+  const p=$('ip-panel');
+  const hidden=p.classList.toggle('hidden-panel');
+  $('ip-panel-toggle').textContent=hidden?'⚙ 排版设置':'✕ 收起设置';
+}
 function ipSetLand(v){ ip.land=v; $('ip-land-v').classList.toggle('on',!v); $('ip-land-h').classList.toggle('on',v); ipFit(); }
 function ipSetRot(v){ ip.rot=v; $('ip-rot-v').classList.toggle('on',!v); $('ip-rot-h').classList.toggle('on',v); ipBuildRot(); ipRender(); }
 
@@ -988,7 +1166,8 @@ function ipPick(f){
   view.addEventListener('drop',e=>{ e.preventDefault(); const f=e.dataTransfer.files[0]; if(f)ipPick(f); });
   window.addEventListener('resize',()=>{ if($('v-idphoto').classList.contains('on'))ipRender(); });
 })();
-function ipPaperSize(){ const v=$('ip-paper').value; return v==='210x297'?'A4':(v==='89x127'?'5寸':'6寸'); }
+const IP_PAPERS = {'89x127':'5寸','102x152':'6寸','127x178':'7寸','152x203':'8寸','203x254':'10寸','297x420':'A3','210x297':'A4','148x210':'A5'};
+function ipPaperSize(){ return IP_PAPERS[$('ip-paper').value]||'A4'; }
 async function ipPrint(){
   const b64=$('ip-canvas').toDataURL('image/jpeg',0.92).split(',')[1];
   const r=await api('/print',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
