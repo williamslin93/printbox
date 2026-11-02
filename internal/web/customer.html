@@ -19,6 +19,7 @@ label{display:block;font-size:13px;color:var(--muted);margin:10px 0 4px}
 select,input[type=number]{width:100%;padding:12px;border:1px solid var(--border);border-radius:10px;font-size:16px;background:#fff}
 .filepick{display:block;border:2px dashed var(--pri);border-radius:12px;padding:26px;text-align:center;color:var(--pri);font-size:15px;cursor:pointer;background:#eff6ff}
 .filepick input{display:none}
+.row2 .filepick{flex:1;padding:20px 10px;font-size:14px}
 .fspec{font-size:13px;color:var(--muted);margin-top:8px;text-align:center}
 .row2{display:flex;gap:10px}
 .row2>div{flex:1}
@@ -53,11 +54,17 @@ footer{text-align:center;color:var(--muted);font-size:12px;margin-top:20px}
 <!-- 步骤1：选择文件与参数 -->
 <div class="card" id="step1">
   <h2>① 选择打印文件</h2>
-  <label class="filepick">
-    📄 点这里选择文件
-    <input type="file" id="file" accept=".pdf,.png,.jpg,.jpeg,.gif" onchange="pick(this)">
-  </label>
-  <div class="fspec" id="fspec">支持 PDF / 图片</div>
+  <div class="row2">
+    <label class="filepick">
+      📄 传文档
+      <input type="file" id="fileDoc" accept=".pdf" onchange="pick(this)">
+    </label>
+    <label class="filepick">
+      📷 传照片
+      <input type="file" id="fileImg" accept="image/*" onchange="pick(this)">
+    </label>
+  </div>
+  <div class="fspec" id="fspec">PDF 文档点「传文档」，照片/截图点「传照片」</div>
 
   <div class="row2">
     <div><label>纸张</label>
@@ -101,16 +108,16 @@ footer{text-align:center;color:var(--muted);font-size:12px;margin-top:20px}
 <footer>PrintBox 自助打印</footer>
 
 <script>
-let curCode = '', curAmount = 0;
+let curCode = '', curAmount = 0, curFile = null;
 const fmtYuan = f => '¥' + (f/100).toFixed(2);
 
 function pick(inp){
   const f = inp.files[0];
-  if (f) document.getElementById('fspec').textContent = '已选择：' + f.name;
+  if (f) { curFile = f; document.getElementById('fspec').textContent = '已选择：' + f.name; }
 }
 
 async function upload(){
-  const f = document.getElementById('file').files[0];
+  const f = curFile;
   if (!f) { document.getElementById('err1').textContent = '请先选择文件'; return; }
   document.getElementById('err1').textContent = '';
   const btn = document.getElementById('upBtn');

@@ -34,11 +34,11 @@
 
 ### 方式 A：导入预构建镜像（最快，无需编译）
 
-已提供 arm64 镜像包 `printbox-0.1.2-arm64.tar`（内含 `latest` 标签），直接导入：
+已提供 arm64 镜像包 `printbox-0.1.3-arm64.tar`（内含 `latest` 标签），直接导入：
 
 ```bash
 # 1. 把 tar 包传到目标设备任意目录
-docker load -i printbox-0.1.2-arm64.tar
+docker load -i printbox-0.1.3-arm64.tar
 
 # 2. 启动（auto 引擎自动发现打印机，无需填 IP）
 docker run -d --name printbox \
@@ -119,6 +119,15 @@ openssl rand -hex 24
 ```
 
 设置后，管理接口（`/api/summary`、`/api/orders`、`/api/billing`、`/api/devices` 等）需携带请求头 `X-Server-Token` 才能访问；顾客扫码打印 / 隔空打印 / 上传取件等公开流程不受影响。管理后台页面在「系统设置 → 访问令牌」处填入相同 token 即可。
+
+**配置对外地址（二维码指向外网）**：管理后台「系统首页」生成的顾客扫码二维码默认指向当前访问地址。外网开放后，需要在 compose 里配置 `OP_PUBLIC_URL`，让二维码/隔空分享链接指向外网域名：
+
+```yaml
+# docker-compose.yml 取消注释并填入你的外网域名：
+#   - OP_PUBLIC_URL=https://print.example.com
+```
+
+配置后重启容器，后台首页的二维码会指向 `https://print.example.com/`，顾客外网扫码即可进入自助打印页。
 
 ---
 

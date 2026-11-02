@@ -5,6 +5,7 @@ server:
   host: 0.0.0.0
   port: 10081          # 服务监听端口
   token: ""            # 外网接口鉴权 secret_key，留空=局域网不鉴权
+  publicUrl: ""        # 对外访问地址（外网域名），用于生成顾客扫码打印二维码，留空=用当前地址
 
 printer:
   engine: auto        # auto(自动发现IPP打印机) / raw(TCP 9100) / ipp / cups(宿主 CUPS) / file(调试)

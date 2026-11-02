@@ -283,19 +283,22 @@ document.querySelectorAll('#nav a').forEach(a => a.onclick = () => {
 });
 
 /* 首页 */
+let publicBase = location.origin;
 async function loadHome(){
   const d = (await api('/api/summary')).data||{};
   $('h-ti').textContent=fmt(d.today_income); $('h-mi').textContent=fmt(d.month_income);
   $('h-gi').textContent=fmt(d.total_income); $('h-to').textContent=d.today_orders||0; $('h-pv').textContent=d.pending_verify||0;
   const list=(await api('/api/orders')).data||[];
   $('h-orders').innerHTML=list.slice(0,8).map(o=>`<tr><td>${o.code||'-'}</td><td>${o.filename||''}</td><td>${fmt(o.amount)}</td><td>${o.paid_amount>0?fmt(o.paid_amount):'-'}</td><td><span class="tag ${o.pay_status}">${{unpaid:'待支付',paid:'待对账',confirmed:'已确认'}[o.pay_status]}</span></td><td><span class="tag printed">${o.status}</span></td><td>${ts(o.created_at)}</td></tr>`).join('');
-  $('h-url').value = location.origin + '/';
-  $('h-qr').src = '/api/qr?content=' + encodeURIComponent(location.origin + '/');
+  const dev=(await api('/api/device')).data||{};
+  publicBase=(dev.public_url||location.origin).replace(/\/+$/,'');
+  $('h-url').value = publicBase + '/';
+  $('h-qr').src = '/api/qr?content=' + encodeURIComponent(publicBase + '/');
 }
 function copyUrl(){ $('h-url').select(); document.execCommand('copy'); alert('已复制，可生成二维码贴在打印机旁'); }
 function downloadQR(){
   const a=document.createElement('a');
-  a.href='/api/qr?content='+encodeURIComponent(location.origin + '/');
+  a.href='/api/qr?content='+encodeURIComponent(publicBase + '/');
   a.download='printbox-qr.png';
   a.click();
 }
@@ -303,7 +306,7 @@ function downloadQR(){
 /* 隔空打印 */
 async function loadShares(){
   const list=(await api('/api/air/list')).data||[];
-  $('a-list').innerHTML=list.map(s=>`<tr><td><b>${s.code}</b></td><td style="max-width:220px;word-break:break-all">${location.origin}/air/${s.code}</td><td>${s.password||'-'}</td><td>${s.used_times}/${s.max_times}</td><td>${s.expire_at>0?ts(s.expire_at):'-'}</td><td><button class="danger" onclick="delShare('${s.code}')">删除</button></td></tr>`).join('')||'<tr><td colspan=6 class="hint">暂无分享</td></tr>';
+  $('a-list').innerHTML=list.map(s=>`<tr><td><b>${s.code}</b></td><td style="max-width:220px;word-break:break-all">${publicBase}/air/${s.code}</td><td>${s.password||'-'}</td><td>${s.used_times}/${s.max_times}</td><td>${s.expire_at>0?ts(s.expire_at):'-'}</td><td><button class="danger" onclick="delShare('${s.code}')">删除</button></td></tr>`).join('')||'<tr><td colspan=6 class="hint">暂无分享</td></tr>';
 }
 async function createShare(){
   await api('/api/air/create',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password:$('a-pass').value,max_times:+$('a-max').value,expire_hours:+$('a-exp').value})});

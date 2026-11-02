@@ -303,11 +303,12 @@ func New(cfg *config.Config, svc *service.Service) *gin.Engine {
 	// 设备信息（我的账户，管理接口，鉴权）
 	adminGroup.GET("/api/device", func(c *gin.Context) {
 		c.JSON(http.StatusOK, gin.H{"code": 0, "data": gin.H{
-			"device_id": cfg.Device.ID,
-			"model":     cfg.Device.Model,
-			"port":      cfg.Server.Port,
-			"version":   config.Version,
-			"edition":   "Lite",
+			"device_id":  cfg.Device.ID,
+			"model":      cfg.Device.Model,
+			"port":       cfg.Server.Port,
+			"version":    config.Version,
+			"edition":    "Lite",
+			"public_url": cfg.Server.PublicURL,
 		}})
 	})
 

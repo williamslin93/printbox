@@ -22,9 +22,10 @@ type Config struct {
 }
 
 type ServerConfig struct {
-	Host  string `yaml:"host"`
-	Port  int    `yaml:"port"`
-	Token string `yaml:"token"` // 云端回调鉴权（可选）
+	Host      string `yaml:"host"`
+	Port      int    `yaml:"port"`
+	Token     string `yaml:"token"`     // 云端回调鉴权（可选）
+	PublicURL string `yaml:"publicUrl"` // 对外访问地址（外网域名），用于生成自助打印二维码
 }
 
 type PrinterConfig struct {
@@ -118,6 +119,9 @@ func applyEnv(cfg *Config) {
 	}
 	if v := os.Getenv("OP_SERVER_TOKEN"); v != "" {
 		cfg.Server.Token = v
+	}
+	if v := os.Getenv("OP_PUBLIC_URL"); v != "" {
+		cfg.Server.PublicURL = v
 	}
 	if v := os.Getenv("OP_PRINTER_ENGINE"); v != "" {
 		cfg.Printer.Engine = v

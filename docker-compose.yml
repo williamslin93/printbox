@@ -18,6 +18,9 @@ services:
       # 外网接口鉴权 secret_key：取消注释并改成强随机值即可开启鉴权
       # 生成方法：openssl rand -hex 24
       # - OP_SERVER_TOKEN=replace-with-a-random-secret
+      # 对外访问地址（外网域名，用于生成顾客扫码打印二维码/隔空分享链接）
+      # 留空则用当前访问地址；外网开放后请填形如 https://print.example.com
+      # - OP_PUBLIC_URL=https://print.example.com
       - OP_DEVICE_ID=printbox-001
     restart: unless-stopped
     # mDNS 多播发现依赖 host 网络（bridge 网络下多播受限）
