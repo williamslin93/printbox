@@ -46,6 +46,48 @@ pre{background:#0f172a;color:#e2e8f0;padding:14px;border-radius:10px;overflow-x:
 .mt{margin-top:12px}
 .hidden{display:none}
 .view{display:none}.view.on{display:block}
+/* 侧边栏收缩 */
+body.side-hidden aside{display:none}
+.side-fab{display:none;position:fixed;top:10px;left:10px;z-index:60;background:#fff;border:1px solid var(--border);border-radius:8px;padding:6px 11px;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.1);font-size:16px}
+body.side-hidden .side-fab{display:block}
+.side-tools{border-top:1px solid #334155;margin-top:10px;padding-top:6px}
+/* 二级入口 */
+.backbar{display:flex;align-items:center;gap:12px;margin-bottom:14px}
+.backbar h1{font-size:19px}
+.backbar button{background:#fff;color:var(--text);border:1px solid var(--border);padding:6px 14px}
+.entrycard{cursor:pointer;transition:.15s}
+.entrycard:hover{border-color:var(--pri);box-shadow:0 2px 10px rgba(37,99,235,.12)}
+.entrycard .arrow{color:var(--pri);font-weight:700}
+/* 证件排版 */
+.idp{display:flex;flex-direction:column;height:calc(100vh - 40px);background:#e8eaee;border:1px solid var(--border);border-radius:10px;overflow:hidden}
+.idp-top{display:flex;align-items:center;gap:8px;background:#fff;border-bottom:1px solid var(--border);padding:8px 12px}
+.idp-top .grow{flex:1}
+.idp-top button{padding:6px 12px;font-size:13px}
+.idp-main{display:flex;flex:1;min-height:0}
+.idp-left{width:230px;background:#fff;border-right:1px solid var(--border);padding:12px;overflow-y:auto;flex-shrink:0}
+.idp-right{width:210px;background:#fff;border-left:1px solid var(--border);padding:12px;overflow-y:auto;flex-shrink:0}
+.idp-left .frow,.idp-right .frow{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;gap:6px}
+.idp-left .frow label,.idp-right .frow label{font-size:13px;color:var(--text);white-space:nowrap}
+.idp-left select,.idp-left input[type=number],.idp-right select{padding:5px 8px;border:1px solid var(--border);border-radius:6px;font-size:13px;max-width:130px}
+.seg{display:flex;border:1px solid var(--pri);border-radius:6px;overflow:hidden}
+.seg button{border:none;border-radius:0;padding:5px 12px;font-size:13px;background:#fff;color:var(--pri)}
+.seg button.on{background:var(--pri);color:#fff}
+.idp-view{flex:1;position:relative;overflow:hidden;background:#e8eaee;cursor:grab}
+.idp-view.dragging{cursor:grabbing}
+.idp-stage{position:absolute;transform-origin:0 0}
+#ip-canvas{background:#fff;box-shadow:0 2px 14px rgba(0,0,0,.18)}
+.ruler{position:absolute;background:#fafafa;z-index:5;pointer-events:none}
+.ruler-top{top:0;left:0;right:0;height:20px;border-bottom:1px solid var(--border)}
+.ruler-left{top:0;left:0;bottom:0;width:20px;border-right:1px solid var(--border)}
+.idp-thumb{position:absolute;right:14px;bottom:14px;background:#fff;border:1px solid var(--border);border-radius:8px;padding:6px;z-index:10;box-shadow:0 2px 10px rgba(0,0,0,.12)}
+.idp-empty-tip{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:14px;pointer-events:none}
+input[type=range]{accent-color:var(--pri);width:100px}
+.switch{position:relative;width:38px;height:20px;flex-shrink:0}
+.switch input{opacity:0;width:0;height:0}
+.switch i{position:absolute;inset:0;background:#cbd5e1;border-radius:20px;transition:.2s;cursor:pointer}
+.switch i:before{content:'';position:absolute;width:16px;height:16px;left:2px;top:2px;background:#fff;border-radius:50%;transition:.2s}
+.switch input:checked+i{background:var(--pri)}
+.switch input:checked+i:before{transform:translateX(18px)}
 @media(max-width:760px){
   body{flex-direction:column}
   aside{width:100%;height:auto;position:static}
@@ -73,8 +115,13 @@ pre{background:#0f172a;color:#e2e8f0;padding:14px;border-radius:10px;overflow-x:
     <a data-v="storage">📦 文档存储</a>
     <a data-v="settings">⚙️ 系统设置</a>
     <a data-v="account">👤 我的账户</a>
+    <div class="side-tools">
+      <a id="side-toggle" title="收起/展开侧边栏">⇤ 收起侧边栏</a>
+      <a id="sound-toggle" title="打印完成提示音">🔕 声音提示：关</a>
+    </div>
   </nav>
 </aside>
+<button class="side-fab" id="side-fab" title="展开侧边栏" onclick="document.body.classList.remove('side-hidden')">☰</button>
 
 <main>
 <!-- 系统首页 -->
@@ -89,7 +136,7 @@ pre{background:#0f172a;color:#e2e8f0;padding:14px;border-radius:10px;overflow-x:
   </div>
   <div class="cards">
     <div class="card" style="cursor:pointer" onclick="switchView('local')"><div class="label">📄 普通打印</div><div class="value" style="font-size:15px">选择文件快速打印</div></div>
-    <div class="card" style="cursor:pointer" onclick="switchView('local');setTimeout(()=>localTab('priced'),50)"><div class="label">💰 计价打印</div><div class="value" style="font-size:15px">自动计价并打印</div></div>
+    <div class="card" style="cursor:pointer" onclick="switchView('local');setTimeout(()=>localSub('priced'),50)"><div class="label">💰 计价打印</div><div class="value" style="font-size:15px">自动计价并打印</div></div>
     <div class="card" style="cursor:pointer" onclick="switchView('idphoto')"><div class="label">🖼️ 证件排版</div><div class="value" style="font-size:15px">快速制证打印</div></div>
   </div>
   <div class="panel"><h2>打印统计</h2>
@@ -166,14 +213,19 @@ pre{background:#0f172a;color:#e2e8f0;padding:14px;border-radius:10px;overflow-x:
 
 <!-- 本机打印 -->
 <div class="view" id="v-local">
-  <div class="pagehead"><h1>本机打印</h1></div>
-  <div class="cards">
-    <div class="card" style="cursor:pointer" onclick="localTab('normal')"><div class="label">📄 普通打印</div><div class="value" style="font-size:16px">选择文件快速打印</div></div>
-    <div class="card" style="cursor:pointer" onclick="localTab('shot')"><div class="label">📷 截图打印</div><div class="value" style="font-size:16px">粘贴 / 拖入截图直接打</div></div>
-    <div class="card" style="cursor:pointer" onclick="switchView('idphoto')"><div class="label">🖼️ 证件排版</div><div class="value" style="font-size:16px">快速制证排版打印</div></div>
+  <!-- 二级入口 -->
+  <div id="v-local-home">
+    <div class="pagehead"><h1>本机打印</h1></div>
+    <div class="cards">
+      <div class="card entrycard" onclick="localSub('normal')"><div class="label">📄 普通打印</div><div class="value" style="font-size:16px">选择文件快速打印 <span class="arrow">›</span></div></div>
+      <div class="card entrycard" onclick="localSub('priced')"><div class="label">💰 计价打印</div><div class="value" style="font-size:16px">自动计价并打印 <span class="arrow">›</span></div></div>
+      <div class="card entrycard" onclick="switchView('idphoto')"><div class="label">🖼️ 证件排版</div><div class="value" style="font-size:16px">快速制证排版打印 <span class="arrow">›</span></div></div>
+    </div>
   </div>
+  <!-- 普通 / 计价打印 -->
+  <div id="v-local-normal" class="hidden">
+    <div class="backbar"><button onclick="localBack()">← 返回</button><h1 id="l-title">普通打印</h1></div>
   <div class="panel">
-    <h2 id="l-title">选择文件</h2>
     <!-- 统一取件区：点击选择 / 拖拽 / Ctrl+V 粘贴截图 -->
     <div id="l-drop" style="border:2px dashed var(--pri);border-radius:12px;padding:28px;text-align:center;cursor:pointer;background:#eff6ff"
          tabindex="0">
@@ -201,60 +253,93 @@ pre{background:#0f172a;color:#e2e8f0;padding:14px;border-radius:10px;overflow-x:
     <div class="row"><button class="ghost" onclick="discover()">🔍 扫描局域网打印机</button><span id="l-disc" class="hint"></span></div>
     <div id="l-printers" class="mt"></div>
   </div>
+  </div>
 </div>
 
-<!-- 证件排版 -->
+<!-- 证件排版（无限画布工作台） -->
 <div class="view" id="v-idphoto">
-  <div class="pagehead"><h1>证件排版</h1></div>
-  <div style="display:flex;gap:14px;flex-wrap:wrap;align-items:flex-start">
-    <div class="panel" style="width:250px">
-      <h2>排版设置</h2>
-      <div class="row"><label style="width:70px">照片规格</label>
-        <select id="ip-spec" style="flex:1" onchange="renderIdPhoto()">
-          <option value="25x35">一寸 25×35mm</option>
-          <option value="35x49">二寸 35×49mm</option>
-          <option value="33x48">小二寸 33×48mm</option>
-        </select>
-      </div>
-      <div class="row mt"><label style="width:70px">纸张</label>
-        <select id="ip-paper" style="flex:1" onchange="renderIdPhoto()">
-          <option value="210x297">A4</option>
-          <option value="89x127">5寸</option>
-          <option value="102x152">6寸</option>
-        </select>
-      </div>
-      <div class="row mt"><label style="width:70px">方向</label>
-        <select id="ip-land" style="flex:1" onchange="renderIdPhoto()">
-          <option value="">纵向</option><option value="1">横向</option>
-        </select>
-      </div>
-      <div class="row mt"><label style="width:70px">间距(cm)</label>
-        <input type="number" id="ip-gap" value="0.0" min="0" max="5" step="0.1" style="width:80px" onchange="renderIdPhoto()">
-        <label>分辨率</label>
-        <select id="ip-dpi" style="width:90px" onchange="renderIdPhoto()"><option value="300">300 dpi</option><option value="150">150 dpi</option></select>
-      </div>
-      <div class="row mt"><label style="width:70px">裁切角线</label>
-        <select id="ip-mark" style="width:80px" onchange="renderIdPhoto()"><option value="1">显示</option><option value="">隐藏</option></select>
-        <label>角线颜色</label>
-        <select id="ip-mark-color" style="width:80px" onchange="renderIdPhoto()"><option value="#999999">灰色</option><option value="#000000">黑色</option><option value="#ff0000">红色</option></select>
-      </div>
-      <div class="row mt"><label style="width:70px">照片缩放</label>
-        <input type="number" id="ip-zoom" value="100" min="50" max="100" step="1" style="width:80px" onchange="renderIdPhoto()"> <span style="font-size:13px;color:var(--muted)">%</span>
-      </div>
-      <div class="mt"><input type="file" id="ip-file" accept="image/*" onchange="ipPick(this)" style="display:none">
-        <button class="ghost" onclick="$('ip-file').click()">🖼️ 选择证件照片</button>
-      </div>
-      <div class="hint" id="ip-result">请先选择照片</div>
-      <div class="row mt">
-        <button onclick="ipPrint()">打印</button>
-        <button class="ghost" onclick="ipExport('png')">导出图片</button>
-        <button class="ghost" onclick="ipExport('pdf')">导出 PDF</button>
-      </div>
+  <div class="idp">
+    <div class="idp-top">
+      <button class="ghost" onclick="switchView('local')">← 返回</button>
+      <span style="font-weight:700">证件排版</span>
+      <div class="grow"></div>
+      <button class="ghost" onclick="ipZoomBy(0.9)">−</button>
+      <span id="ip-zoom-label" style="font-size:13px;width:46px;text-align:center">60%</span>
+      <button class="ghost" onclick="ipZoomBy(1.1)">＋</button>
+      <button class="ghost" onclick="ipFit()">适应</button>
+      <button class="ghost" onclick="ipExport('png')">导出图片</button>
+      <button class="ghost" onclick="ipExport('pdf')">导出 PDF</button>
+      <button onclick="ipPrint()">打印</button>
     </div>
-    <div class="panel" style="flex:1;min-width:300px;overflow:auto">
-      <h2>预览</h2>
-      <div id="ip-empty" class="hint" style="padding:40px;text-align:center">选择照片后自动排版（同规格平铺整页，可按裁切线剪裁）</div>
-      <canvas id="ip-canvas" class="hidden" style="max-width:100%;border:1px solid var(--border);border-radius:6px"></canvas>
+    <div class="idp-main">
+      <!-- 左侧设置 -->
+      <div class="idp-left">
+        <div class="frow"><label>纸张大小</label>
+          <select id="ip-paper" onchange="ipRelayout()">
+            <option value="89x127" selected>5寸</option>
+            <option value="102x152">6寸</option>
+            <option value="210x297">A4</option>
+          </select>
+        </div>
+        <div class="frow"><label>纸张方向</label>
+          <div class="seg"><button id="ip-land-v" class="on" onclick="ipSetLand(false)">纵向</button><button id="ip-land-h" onclick="ipSetLand(true)">横向</button></div>
+        </div>
+        <div class="frow"><label>照片规格</label>
+          <select id="ip-spec" onchange="ipRelayout()">
+            <option value="25x35" selected>一寸</option>
+            <option value="35x49">二寸</option>
+            <option value="33x48">小二寸</option>
+          </select>
+        </div>
+        <div class="frow"><label>照片间距</label>
+          <input type="number" id="ip-gap" value="0.0" min="0" max="5" step="0.1" style="width:70px" onchange="ipRelayout()"> <span style="font-size:12px;color:var(--muted)">cm</span>
+        </div>
+        <div class="frow"><label>裁切角线</label>
+          <span class="switch"><input type="checkbox" id="ip-mark" checked onchange="ipRender()"><i></i></span>
+        </div>
+        <div class="frow"><label>角线颜色</label>
+          <input type="color" id="ip-mark-color" value="#999999" style="width:34px;height:26px;border:1px solid var(--border);border-radius:6px;padding:0;background:none" onchange="ipRender()">
+        </div>
+        <div class="frow"><label>裁切虚线</label>
+          <span class="switch"><input type="checkbox" id="ip-dash" onchange="ipRender()"><i></i></span>
+        </div>
+        <div class="frow"><label>纸张背景</label>
+          <span class="switch"><input type="checkbox" id="ip-paperbg" checked onchange="ipRender()"><i></i></span>
+        </div>
+        <div class="frow"><label>分辨率</label>
+          <select id="ip-dpi" onchange="ipRelayout()"><option value="300">300 dpi</option><option value="150">150 dpi</option></select>
+        </div>
+        <div class="frow"><label>排版结果</label><span id="ip-result" style="color:var(--danger);font-weight:700">3 × 3 = 9 张</span></div>
+        <div style="margin-top:8px"><input type="file" id="ip-file" accept="image/*" onchange="ipPick(this.files[0])" style="display:none">
+          <button class="ghost" style="width:100%" onclick="$('ip-file').click()">🖼️ 选择证件照片</button>
+        </div>
+      </div>
+      <!-- 画布区 -->
+      <div class="idp-view" id="ip-view">
+        <canvas class="ruler ruler-top" id="ip-ruler-top"></canvas>
+        <canvas class="ruler ruler-left" id="ip-ruler-left"></canvas>
+        <div class="idp-stage" id="ip-stage"><canvas id="ip-canvas"></canvas></div>
+        <div class="idp-empty-tip" id="ip-tip">点击左侧「选择证件照片」，或直接把图片拖入此处</div>
+        <div class="idp-thumb"><canvas id="ip-thumb" width="120" height="160"></canvas></div>
+      </div>
+      <!-- 右侧面板 -->
+      <div class="idp-right">
+        <div class="frow"><label>照片方向</label>
+          <div class="seg"><button id="ip-rot-v" class="on" onclick="ipSetRot(false)">纵向</button><button id="ip-rot-h" onclick="ipSetRot(true)">横向</button></div>
+        </div>
+        <div class="frow"><label>照片背景</label>
+          <span class="switch"><input type="checkbox" id="ip-photobg" checked onchange="ipRender()"><i></i></span>
+        </div>
+        <div style="margin-bottom:10px"><div class="frow" style="margin-bottom:4px"><label>照片缩放</label><span id="ip-pz-label" style="font-size:12px;color:var(--muted)">100%</span></div>
+          <input type="range" id="ip-pzoom" min="50" max="100" value="100" style="width:100%" oninput="ipSlider()">
+        </div>
+        <div style="margin-bottom:10px"><div class="frow" style="margin-bottom:4px"><label>水平移动</label><span id="ip-ox-label" style="font-size:12px;color:var(--muted)">0</span></div>
+          <input type="range" id="ip-offx" min="-100" max="100" value="0" style="width:100%" oninput="ipSlider()">
+        </div>
+        <div style="margin-bottom:10px"><div class="frow" style="margin-bottom:4px"><label>垂直移动</label><span id="ip-oy-label" style="font-size:12px;color:var(--muted)">0</span></div>
+          <input type="range" id="ip-offy" min="-100" max="100" value="0" style="width:100%" oninput="ipSlider()">
+        </div>
+      </div>
     </div>
   </div>
 </div>
@@ -391,7 +476,7 @@ function switchView(v){
   document.querySelectorAll('#nav a').forEach(x=>x.classList.toggle('on', x.dataset.v===v));
   document.querySelectorAll('.view').forEach(x=>x.classList.remove('on'));
   const el=$('v-'+v); if(el) el.classList.add('on');
-  ({home:loadHome, air:loadShares, logs:loadOrders, devices:loadDevices, settings:loadBilling, account:loadAccount, printers:loadPrinters, storage:loadStorage, local:loadLocal, idphoto:null, api:loadApi})[v]?.();
+  ({home:loadHome, air:loadShares, logs:loadOrders, devices:loadDevices, settings:loadBilling, account:loadAccount, printers:loadPrinters, storage:loadStorage, local:loadLocal, idphoto:ipShow, api:loadApi})[v]?.();
 }
 
 /* 首页 */
@@ -448,10 +533,29 @@ async function createShare(){
 }
 async function delShare(c){ if(!confirm('删除分享 '+c+'？'))return; await api('/api/air/delete',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code:c})}); loadShares(); }
 
+/* 侧边栏 & 声音提示 */
+$('side-toggle').onclick=()=>document.body.classList.toggle('side-hidden');
+let soundOn = localStorage.getItem('printbox_sound')==='1';
+function renderSound(){ $('sound-toggle').textContent = soundOn?'🔔 声音提示：开':'🔕 声音提示：关'; }
+$('sound-toggle').onclick=()=>{ soundOn=!soundOn; localStorage.setItem('printbox_sound',soundOn?'1':'0'); renderSound(); if(soundOn)beep(); };
+renderSound();
+function beep(){
+  if(!soundOn)return;
+  try{
+    const ac=new (window.AudioContext||window.webkitAudioContext)();
+    const o=ac.createOscillator(), g=ac.createGain();
+    o.connect(g); g.connect(ac.destination); g.gain.value=.12;
+    o.frequency.value=880; o.start();
+    setTimeout(()=>o.frequency.value=1318,140);
+    setTimeout(()=>{o.stop(); ac.close();},320);
+  }catch(e){}
+}
+
 /* 本机打印 */
 let localFile = null;
 let pricedMode = false;
 async function loadLocal(){
+  localBack();
   // 填充打印机下拉
   try{
     const r=await api('/getPrinter',{method:'POST'});
@@ -460,10 +564,26 @@ async function loadLocal(){
     (r.data||[]).forEach(p=>{const o=document.createElement('option');o.value=p;o.textContent=p;sel.appendChild(o);});
   }catch(e){}
 }
-function localTab(t){
-  pricedMode = t==='priced';
-  $('l-drop').focus();
-  $('l-status').textContent = pricedMode ? '💰 计价模式：打印后按「份数 × 单价」自动计入账单（打印队列可见金额）' : (t==='shot' ? '截图模式：复制截图后按 Ctrl+V 粘贴，或拖入图片' : '');
+function localSub(t){
+  $('v-local-home').classList.add('hidden');
+  $('v-local-normal').classList.remove('hidden');
+  pricedMode = (t==='priced');
+  $('l-title').textContent = pricedMode?'计价打印':'普通打印';
+  $('l-status').textContent = pricedMode ? '💰 计价模式：打印后按「份数 × 单价」自动计入账单' : '';
+  loadLocalPrinters();
+}
+function localBack(){
+  $('v-local-home').classList.remove('hidden');
+  $('v-local-normal').classList.add('hidden');
+  pricedMode=false;
+}
+async function loadLocalPrinters(){
+  if($('l-printer').options.length>1)return;
+  try{
+    const r=await api('/getPrinter',{method:'POST'});
+    const sel=$('l-printer');
+    (r.data||[]).forEach(p=>{const o=document.createElement('option');o.value=p;o.textContent=p;sel.appendChild(o);});
+  }catch(e){}
 }
 function setLocalFile(f){
   if(!f)return;
@@ -508,7 +628,7 @@ async function localPrint(){
     grayscale:$('l-color').value!=='1', landscape:$('l-land').value==='1',
     price:pricedMode
   })});
-  if(r.code===0){$('l-status').textContent=(pricedMode?'💰 已计价打印并计入账单':'✅ 已发送打印');localFile=null;$('l-file').value='';$('l-preview').classList.add('hidden');$('l-drop-text').textContent='点击选择文件 · 拖拽文件到此处 · 粘贴截图（Ctrl+V）';}
+  if(r.code===0){$('l-status').textContent=(pricedMode?'💰 已计价打印并计入账单':'✅ 已发送打印');beep();localFile=null;$('l-file').value='';$('l-preview').classList.add('hidden');$('l-drop-text').textContent='点击选择文件 · 拖拽文件到此处 · 粘贴截图（Ctrl+V）';}
   else $('l-status').textContent='❌ 失败: '+(r.error||'');
 }
 async function discover(){
@@ -546,7 +666,7 @@ async function loadOrders(){
 }
 async function queueOp(id,act){
   const r=await api('/api/queue/'+id+'/'+act,{method:'POST',body:'{}'});
-  if(r.code!==0)alert(r.error||'操作失败');
+  if(r.code!==0)alert(r.error||'操作失败'); else if(act==='approve')beep();
   loadOrders();
 }
 async function payOp(id,act){ await api('/api/orders/'+id+'/'+act,{method:'POST',body:'method=wechat'}); loadOrders(); }
@@ -719,68 +839,165 @@ async function delFile(name){
   loadStorage();
 }
 
-/* 证件排版 */
-const MM = dpi => dpi/25.4; // mm → px
-let ipImg = null;
-function ipPick(inp){
-  const f=inp.files[0]; if(!f)return;
-  const img=new Image();
-  img.onload=()=>{ ipImg=img; renderIdPhoto(); };
-  img.src=URL.createObjectURL(f);
-}
-function renderIdPhoto(){
-  if(!ipImg)return;
+/* 证件排版（无限画布工作台） */
+const ipMM = dpi => dpi/25.4; // mm → px
+const ip = {img:null, rotImg:null, rot:false, land:false, zoomView:0.6, panX:80, panY:40, drag:false, sx:0, sy:0};
+
+function ipShow(){ requestAnimationFrame(()=>ipFit()); }
+function ipSetLand(v){ ip.land=v; $('ip-land-v').classList.toggle('on',!v); $('ip-land-h').classList.toggle('on',v); ipFit(); }
+function ipSetRot(v){ ip.rot=v; $('ip-rot-v').classList.toggle('on',!v); $('ip-rot-h').classList.toggle('on',v); ipBuildRot(); ipRender(); }
+
+function ipLayout(){
   const [pw,ph]=$('ip-paper').value.split('x').map(Number);
   let wmm=pw, hmm=ph;
-  if($('ip-land').value==='1'){ [wmm,hmm]=[hmm,wmm]; }
+  if(ip.land){[wmm,hmm]=[hmm,wmm];}
   const [spw,sph]=$('ip-spec').value.split('x').map(Number);
-  const dpi=+$('ip-dpi').value, gapCm=+$('ip-gap').value||0, gapMm=gapCm*10;
-  const mark=$('ip-mark').value==='1', markColor=$('ip-mark-color').value;
-  const zoom=(+$('ip-zoom').value||100)/100;
-  const k=MM(dpi);
-  const cv=$('ip-canvas'), ctx=cv.getContext('2d');
-  cv.width=Math.round(wmm*k); cv.height=Math.round(hmm*k);
-  cv.classList.remove('hidden'); $('ip-empty').classList.add('hidden');
-  ctx.fillStyle='#fff'; ctx.fillRect(0,0,cv.width,cv.height);
-  // 网格排布：2mm 页边距，居中
+  const gapMm=(+$('ip-gap').value||0)*10;
   const margin=2, cellW=spw+gapMm, cellH=sph+gapMm;
   const cols=Math.max(1,Math.floor((wmm-2*margin+gapMm)/cellW));
   const rows=Math.max(1,Math.floor((hmm-2*margin+gapMm)/cellH));
-  const usedW=cols*cellW-gapMm, usedH=rows*cellH-gapMm;
-  const ox=Math.round(((wmm-usedW)/2)*k), oy=Math.round(((hmm-usedH)/2)*k);
-  const cw=Math.round(spw*k), ch=Math.round(sph*k), gp=Math.round(gapMm*k);
-  // 照片缩放（格内居中缩小，留白）
-  const dw=cw*zoom, dh=ch*zoom;
-  const scale=Math.max(dw/ipImg.width, dh/ipImg.height);
-  const sw=dw/scale, sh=dh/scale, sx=(ipImg.width-sw)/2, sy=(ipImg.height-sh)/2;
-  for(let r=0;r<rows;r++)for(let c=0;c<cols;c++){
-    const gx=ox+c*(cw+gp), gy=oy+r*(ch+gp);
-    ctx.drawImage(ipImg, sx,sy,sw,sh, gx+(cw-dw)/2, gy+(ch-dh)/2, dw,dh);
-    if(mark){ // 裁切角线
-      ctx.strokeStyle=markColor; ctx.lineWidth=Math.max(1,dpi/300);
-      const L=Math.round(2*k); // 2mm 角线
-      [[gx,gy,1,1],[gx+cw,gy,-1,1],[gx,gy+ch,1,-1],[gx+cw,gy+ch,-1,-1]].forEach(([px,py,dx,dy])=>{
-        ctx.beginPath(); ctx.moveTo(px+dx,py); ctx.lineTo(px+dx,py+dy*L); ctx.moveTo(px,py+dy); ctx.lineTo(px+dx*L,py+dy); ctx.stroke();
+  const k=ipMM(+$('ip-dpi').value);
+  return {wmm,hmm,gapMm,cols,rows,k,
+    cw:Math.round(spw*k), ch:Math.round(sph*k), gp:Math.round(gapMm*k),
+    ox:Math.round(((wmm-(cols*cellW-gapMm))/2)*k), oy:Math.round(((hmm-(rows*cellH-gapMm))/2)*k)};
+}
+function ipBuildRot(){
+  if(!ip.img||!ip.rot){ip.rotImg=ip.img;return;}
+  const c=document.createElement('canvas');
+  c.width=ip.img.height; c.height=ip.img.width;
+  const ctx=c.getContext('2d');
+  ctx.translate(c.width/2,c.height/2); ctx.rotate(Math.PI/2);
+  ctx.drawImage(ip.img,-ip.img.width/2,-ip.img.height/2);
+  ip.rotImg=c;
+}
+function ipRender(){
+  const L=ip.layout=ipLayout();
+  const cv=$('ip-canvas');
+  cv.width=Math.round(L.wmm*L.k); cv.height=Math.round(L.hmm*L.k);
+  const ctx=cv.getContext('2d');
+  ctx.fillStyle='#fff'; ctx.fillRect(0,0,cv.width,cv.height);
+  if($('ip-paperbg').checked){ ctx.fillStyle='#dbeafe'; ctx.fillRect(0,0,cv.width,cv.height); }
+  $('ip-stage').style.transform=`translate(${ip.panX}px,${ip.panY}px) scale(${ip.zoomView})`;
+  $('ip-zoom-label').textContent=Math.round(ip.zoomView*100)+'%';
+  const photoBg=$('ip-photobg').checked;
+  const pzoom=(+$('ip-pzoom').value||100)/100;
+  const offx=+$('ip-offx').value||0, offy=+$('ip-offy').value||0;
+  for(let r=0;r<L.rows;r++)for(let c=0;c<L.cols;c++){
+    const gx=L.ox+c*(L.cw+L.gp), gy=L.oy+r*(L.ch+L.gp);
+    if(photoBg){ ctx.fillStyle='#bfdbfe'; ctx.fillRect(gx,gy,L.cw,L.ch); }
+    if(ip.rotImg){
+      const dw=L.cw*pzoom, dh=L.ch*pzoom;
+      const scale=Math.max(dw/ip.rotImg.width, dh/ip.rotImg.height);
+      const sw=dw/scale, sh=dh/scale;
+      const sx=(ip.rotImg.width-sw)/2, sy=(ip.rotImg.height-sh)/2;
+      const dx=gx+(L.cw-dw)/2 + offx/100*(L.cw-dw)/2;
+      const dy=gy+(L.ch-dh)/2 + offy/100*(L.ch-dh)/2;
+      ctx.drawImage(ip.rotImg, sx,sy,sw,sh, dx,dy,dw,dh);
+    }
+    if($('ip-mark').checked){ // 裁切角线
+      ctx.strokeStyle=$('ip-mark-color').value; ctx.lineWidth=Math.max(1,L.k/150);
+      const len=Math.round(2*L.k);
+      [[gx,gy,1,1],[gx+L.cw,gy,-1,1],[gx,gy+L.ch,1,-1],[gx+L.cw,gy+L.ch,-1,-1]].forEach(([px,py,dx,dy])=>{
+        ctx.beginPath(); ctx.moveTo(px+dx,py); ctx.lineTo(px+dx,py+dy*len); ctx.moveTo(px,py+dy); ctx.lineTo(px+dx*len,py+dy); ctx.stroke();
       });
     }
+    if($('ip-dash').checked){ // 裁切虚线
+      ctx.strokeStyle=$('ip-mark-color').value; ctx.lineWidth=Math.max(1,L.k/300);
+      ctx.setLineDash([4,3]); ctx.strokeRect(gx,gy,L.cw,L.ch); ctx.setLineDash([]);
+    }
   }
-  $('ip-result').innerHTML=`排版 <b style="color:var(--danger)">${cols} × ${rows} = ${cols*rows}</b> 张/页（${spw}×${sph}mm，${wmm}×${hmm}mm 纸张）`;
+  $('ip-result').textContent=`${L.cols} × ${L.rows} = ${L.cols*L.rows} 张`;
+  ipDrawRulers(L); ipThumb(L);
 }
-function ipCanvas(){
-  if($('ip-canvas').classList.contains('hidden')){alert('请先选择照片');return null;}
-  return $('ip-canvas');
+function ipDrawRulers(L){
+  const view=$('ip-view');
+  const t=$('ip-ruler-top'), l=$('ip-ruler-left');
+  t.width=view.clientWidth; t.height=20;
+  l.width=20; l.height=view.clientHeight;
+  const stepPx=10*L.k*ip.zoomView; // 10mm 的屏幕像素
+  const ctx=t.getContext('2d');
+  ctx.clearRect(0,0,t.width,t.height);
+  ctx.fillStyle='#666'; ctx.font='9px sans-serif'; ctx.strokeStyle='#ccc';
+  for(let mm=Math.floor((-ip.panX)/stepPx)*10; ; mm+=10){
+    const x=ip.panX+mm*stepPx;
+    if(x>t.width)break; if(x<20)continue;
+    const major=mm%50===0;
+    ctx.beginPath(); ctx.moveTo(x,major?6:12); ctx.lineTo(x,20); ctx.stroke();
+    if(major)ctx.fillText(mm,x+2,9);
+  }
+  const ctx2=l.getContext('2d');
+  ctx2.clearRect(0,0,l.width,l.height);
+  ctx2.fillStyle='#666'; ctx2.font='9px sans-serif'; ctx2.strokeStyle='#ccc';
+  for(let mm=Math.floor((-ip.panY)/stepPx)*10; ; mm+=10){
+    const y=ip.panY+mm*stepPx;
+    if(y>l.height)break; if(y<20)continue;
+    const major=mm%50===0;
+    ctx2.beginPath(); ctx2.moveTo(major?6:12,y); ctx2.lineTo(20,y); ctx2.stroke();
+    if(major){ctx2.save();ctx2.translate(9,y-2);ctx2.rotate(-Math.PI/2);ctx2.fillText(mm,0,0);ctx2.restore();}
+  }
 }
+function ipThumb(L){
+  const c=$('ip-thumb'), ctx=c.getContext('2d');
+  ctx.clearRect(0,0,c.width,c.height);
+  const s=Math.min((c.width-10)/L.wmm,(c.height-10)/L.hmm);
+  const w=L.wmm*s, h=L.hmm*s, x=(c.width-w)/2, y=(c.height-h)/2;
+  ctx.fillStyle='#fff'; ctx.strokeStyle='#999';
+  ctx.fillRect(x,y,w,h); ctx.strokeRect(x,y,w,h);
+  // 视口框
+  const view=$('ip-view');
+  const ppu=L.k*ip.zoomView; // 屏幕 px / mm
+  const vw=view.clientWidth/ppu*s, vh=view.clientHeight/ppu*s;
+  const vx=x-ip.panX/ppu*s, vy=y-ip.panY/ppu*s;
+  ctx.strokeStyle='#2563eb'; ctx.strokeRect(vx,vy,vw,vh);
+}
+function ipZoomBy(f){
+  const view=$('ip-view');
+  const nz=Math.min(4,Math.max(0.1,ip.zoomView*f));
+  const cx=view.clientWidth/2, cy=view.clientHeight/2;
+  ip.panX=cx-(cx-ip.panX)*nz/ip.zoomView;
+  ip.panY=cy-(cy-ip.panY)*nz/ip.zoomView;
+  ip.zoomView=nz; ipRender();
+}
+function ipFit(){
+  const L=ipLayout(); const view=$('ip-view');
+  ip.zoomView=Math.min((view.clientWidth-80)/(L.wmm*L.k),(view.clientHeight-80)/(L.hmm*L.k));
+  ip.panX=(view.clientWidth-L.wmm*L.k*ip.zoomView)/2;
+  ip.panY=(view.clientHeight-L.hmm*L.k*ip.zoomView)/2+8;
+  ipRender();
+}
+function ipSlider(){
+  $('ip-pz-label').textContent=$('ip-pzoom').value+'%';
+  $('ip-ox-label').textContent=$('ip-offx').value;
+  $('ip-oy-label').textContent=$('ip-offy').value;
+  ipRender();
+}
+function ipPick(f){
+  if(!f)return;
+  const img=new Image();
+  img.onload=()=>{ ip.img=img; ipBuildRot(); $('ip-tip').style.display='none'; ipRender(); };
+  img.src=URL.createObjectURL(f);
+}
+/* 画布交互：拖拽平移 / 滚轮缩放 / 拖入照片 */
+(function(){
+  const view=$('ip-view');
+  view.addEventListener('mousedown',e=>{ if(e.target.closest('.idp-thumb'))return; ip.drag=true; ip.sx=e.clientX-ip.panX; ip.sy=e.clientY-ip.panY; view.classList.add('dragging'); });
+  window.addEventListener('mousemove',e=>{ if(!ip.drag)return; ip.panX=e.clientX-ip.sx; ip.panY=e.clientY-ip.sy; ipRender(); });
+  window.addEventListener('mouseup',()=>{ ip.drag=false; view.classList.remove('dragging'); });
+  view.addEventListener('wheel',e=>{ e.preventDefault(); ipZoomBy(e.deltaY<0?1.1:0.9); },{passive:false});
+  view.addEventListener('dragover',e=>e.preventDefault());
+  view.addEventListener('drop',e=>{ e.preventDefault(); const f=e.dataTransfer.files[0]; if(f)ipPick(f); });
+  window.addEventListener('resize',()=>{ if($('v-idphoto').classList.contains('on'))ipRender(); });
+})();
+function ipPaperSize(){ const v=$('ip-paper').value; return v==='210x297'?'A4':(v==='89x127'?'5寸':'6寸'); }
 async function ipPrint(){
-  const cv=ipCanvas(); if(!cv)return;
-  const b64=cv.toDataURL('image/jpeg',0.92).split(',')[1];
+  const b64=$('ip-canvas').toDataURL('image/jpeg',0.92).split(',')[1];
   const r=await api('/print',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
-    base64:b64, paper_size:$('ip-paper').value==='210x297'?'A4':($('ip-paper').value==='89x127'?'5寸':'6寸'),
-    copies:1, grayscale:false
+    base64:b64, paper_size:ipPaperSize(), copies:1, grayscale:false
   })});
-  r.code===0?alert('已发送打印'):alert('失败: '+(r.error||''));
+  r.code===0?(beep(),alert('已发送打印')):alert('失败: '+(r.error||''));
 }
 function ipExport(type){
-  const cv=ipCanvas(); if(!cv)return;
+  const cv=$('ip-canvas');
   if(type==='png'){ const a=document.createElement('a'); a.href=cv.toDataURL('image/png'); a.download='证件排版.png'; a.click(); return; }
   // 导出 PDF：复用服务端图片转 PDF
   const fd=new FormData();
