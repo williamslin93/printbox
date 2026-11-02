@@ -3,7 +3,7 @@ package web
 
 import "embed"
 
-//go:embed customer.html admin.html air.html
+//go:embed customer.html admin.html air.html internal.html
 var fs embed.FS
 
 // Asset 返回指定页面内容。

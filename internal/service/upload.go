@@ -2,14 +2,12 @@ package service
 
 import (
 	"fmt"
-	"os"
 	"path/filepath"
 	"time"
 
 	"github.com/google/uuid"
 
 	"printbox/internal/pdf"
-	"printbox/internal/printer"
 	"printbox/internal/store"
 )
 
@@ -87,6 +85,7 @@ func (s *Service) GetByCode(code string) (*store.Job, error) {
 }
 
 // PrintByCode 凭取件码打印（取件）。
+// 开启队列审核时，任务需管理员在后台「允许打印」；被拒绝的任务明确提示。
 func (s *Service) PrintByCode(code string) error {
 	job, err := s.store.GetJobByCode(code)
 	if err != nil {
@@ -98,25 +97,15 @@ func (s *Service) PrintByCode(code string) error {
 	if job.Status == "printed" {
 		return fmt.Errorf("该取件码已打印")
 	}
-
-	data, err := os.ReadFile(job.FilePath)
-	if err != nil {
-		return fmt.Errorf("读取文件失败: %w", err)
+	if job.Status == "rejected" {
+		return fmt.Errorf("该文件未通过审核，无法打印")
 	}
-	if isImage(data) {
-		if data, err = pdf.ImageToPDF(data); err != nil {
-			return err
-		}
+	if s.queueReviewEnabled() && job.Status == "pending" {
+		return fmt.Errorf("文件正在等待店员确认，请稍候取件")
 	}
 
-	pjob := printer.Job{
-		ID:          job.ID,
-		Content:     data,
-		PaperSize:   job.PaperSize,
-		Copies:      job.Copies,
-		PrinterName: s.cfg.Printer.Name,
-	}
-	if err := s.engine.Print(pjob); err != nil {
+	if err := s.printJobFile(job); err != nil {
+		_ = s.store.UpdateJobStatus(job.ID, "failed")
 		return err
 	}
 	return s.store.MarkPrinted(job.ID)

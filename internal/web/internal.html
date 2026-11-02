@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>内部打印通道</title>
+<style>
+:root{--pri:#2563eb;--pri2:#1e40af;--ok:#16a34a;--danger:#dc2626;--border:#e5e7eb;--text:#111827;--muted:#6b7280;--bg:#f5f6f8}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;background:var(--bg);color:var(--text);padding:16px;max-width:520px;margin:0 auto;padding-bottom:40px}
+header{text-align:center;padding:20px 0 8px}
+header .logo{font-size:22px;font-weight:700;color:var(--ok)}
+header .sub{color:var(--muted);font-size:13px;margin-top:4px}
+.free{display:inline-block;background:#dcfce7;color:#166534;font-size:12px;padding:2px 10px;border-radius:10px;margin-top:6px}
+.card{background:#fff;border:1px solid var(--border);border-radius:14px;padding:18px;margin-bottom:14px}
+h2{font-size:16px;margin-bottom:12px}
+label{display:block;font-size:13px;color:var(--muted);margin:10px 0 4px}
+select,input[type=number]{width:100%;padding:12px;border:1px solid var(--border);border-radius:10px;font-size:16px;background:#fff}
+.filepick{display:block;border:2px dashed var(--ok);border-radius:12px;padding:26px;text-align:center;color:var(--ok);font-size:15px;cursor:pointer;background:#f0fdf4}
+.filepick input{display:none}
+.row2{display:flex;gap:10px}
+.row2>div,.row2>.filepick{flex:1}
+.row2 .filepick{padding:20px 10px;font-size:14px}
+.fspec{font-size:13px;color:var(--muted);margin-top:8px;text-align:center}
+.bigbtn{display:block;width:100%;padding:15px;border:none;border-radius:12px;background:var(--pri);color:#fff;font-size:17px;font-weight:600;cursor:pointer;margin-top:16px}
+.bigbtn:active{background:var(--pri2)}
+.bigbtn.ok{background:var(--ok)}
+.okmsg{text-align:center;color:var(--ok);font-weight:600;margin-top:6px}
+.hidden{display:none}
+.err{color:var(--danger);font-size:14px;text-align:center;margin-top:8px}
+.warn{font-size:13px;color:#92400e;background:#fffbeb;border:1px solid #fde68a;border-radius:10px;padding:10px;margin:10px 0;text-align:center}
+footer{text-align:center;color:var(--muted);font-size:12px;margin-top:20px}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">🖨️ 内部打印通道</div>
+  <div class="sub">店员专用 · 上传即打 · 无需付款</div>
+  <div class="free">免支付通道</div>
+</header>
+
+<!-- 上传 -->
+<div class="card" id="step1">
+  <h2>选择打印文件</h2>
+  <div class="row2">
+    <label class="filepick">
+      📄 传文档
+      <input type="file" id="fileDoc" accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt" onchange="pick(this)">
+    </label>
+    <label class="filepick">
+      📷 传照片
+      <input type="file" id="fileImg" accept="image/*" onchange="pick(this)">
+    </label>
+  </div>
+  <div class="fspec" id="fspec">PDF / Word / Excel / PPT 点「传文档」，照片/截图点「传照片」</div>
+
+  <div class="row2">
+    <div><label>纸张</label>
+      <select id="paper"><option value="A4">A4</option><option value="A5">A5</option><option value="A3">A3</option><option value="80mm">80mm 小票</option></select>
+    </div>
+    <div><label>份数</label>
+      <input type="number" id="copies" value="1" min="1" max="99">
+    </div>
+  </div>
+  <label>打印机</label>
+  <select id="printer"><option value="">默认打印机</option></select>
+
+  <button class="bigbtn ok" id="upBtn" onclick="upload()">上传并直接打印</button>
+  <div class="err" id="err1"></div>
+</div>
+
+<!-- 结果 -->
+<div class="card hidden" id="step2">
+  <div class="okmsg" id="okmsg">✅ 已发送打印</div>
+  <div class="warn hidden" id="retryTip">打印发送失败，文件已保存，请到管理后台打印队列点「允许打印」重试</div>
+  <button class="bigbtn" onclick="location.reload()">再打一份</button>
+</div>
+
+<footer>PrintBox 内部通道 · 请勿对外分享</footer>
+
+<script>
+const code = location.pathname.split('/').pop() || '';
+let curFile = null;
+
+async function loadPrinters(){
+  try{
+    const r = await (await fetch('/getPrinter', {method:'POST'})).json();
+    const list = r.data || [];
+    const sel = document.getElementById('printer');
+    list.forEach(p=>{
+      const o=document.createElement('option'); o.value=p; o.textContent=p; sel.appendChild(o);
+    });
+  }catch(e){/* 打印机列表加载失败不影响使用默认 */}
+}
+
+function pick(inp){
+  const f = inp.files[0];
+  if (f) { curFile = f; document.getElementById('fspec').textContent = '已选择：' + f.name; }
+}
+
+async function upload(){
+  const f = curFile;
+  const err = document.getElementById('err1');
+  if (!f) { err.textContent = '请先选择文件'; return; }
+  err.textContent = '';
+  const btn = document.getElementById('upBtn');
+  const isOffice = /\.(doc|docx|xls|xlsx|ppt|pptx|txt)$/i.test(f.name);
+  btn.disabled = true;
+  btn.textContent = isOffice ? '正在转换格式...' : '上传打印中...';
+  const fd = new FormData();
+  fd.append('file', f);
+  fd.append('code', code);
+  fd.append('paper_size', document.getElementById('paper').value);
+  fd.append('copies', document.getElementById('copies').value);
+  fd.append('printer', document.getElementById('printer').value);
+  try {
+    const r = await (await fetch('/api/internal/upload', {method:'POST', body:fd})).json();
+    if (r.code === 0) {
+      document.getElementById('step1').classList.add('hidden');
+      document.getElementById('step2').classList.remove('hidden');
+      window.scrollTo(0,0);
+    } else if (r.data && r.data.id) {
+      // 文件已入队但打印失败，可在后台重试
+      document.getElementById('okmsg').textContent = '⚠️ 文件已接收，打印待重试';
+      document.getElementById('retryTip').classList.remove('hidden');
+      document.getElementById('step1').classList.add('hidden');
+      document.getElementById('step2').classList.remove('hidden');
+    } else {
+      throw new Error(r.error || '上传失败');
+    }
+  } catch(e) {
+    err.textContent = e.message;
+  }
+  btn.disabled = false; btn.textContent = '上传并直接打印';
+}
+
+if (!code) document.body.innerHTML = '<div class="card" style="margin-top:40px;text-align:center">通道链接无效</div>';
+else loadPrinters();
+</script>
+</body>
+</html>

@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	_ "modernc.org/sqlite"
@@ -20,17 +21,20 @@ type Store struct {
 // Job 打印任务兼订单（记账）记录。
 type Job struct {
 	ID         string `json:"id"`
-	Code       string `json:"code"`       // 6 位取件码
-	Filename   string `json:"filename"`   // 原始文件名
-	FilePath   string `json:"file_path"`  // 落盘路径
-	Status     string `json:"status"`     // pending/printed/failed
+	Code       string `json:"code"`      // 6 位取件码
+	Filename   string `json:"filename"`  // 原始文件名
+	FilePath   string `json:"file_path"` // 落盘路径
+	Status     string `json:"status"`    // pending/printed/failed/rejected
 	Printer    string `json:"printer"`
 	Copies     int    `json:"copies"`
 	PaperSize  string `json:"paper_size"`
-	Amount     int    `json:"amount"`     // 金额，单位：分
-	PayStatus  string `json:"pay_status"` // unpaid/paid/confirmed
-	PayMethod  string `json:"pay_method"` // wechat/alipay/cash
+	Amount     int    `json:"amount"`      // 金额，单位：分
+	PayStatus  string `json:"pay_status"`  // unpaid/paid/confirmed
+	PayMethod  string `json:"pay_method"`  // wechat/alipay/cash/internal/interface/air
 	PaidAmount int    `json:"paid_amount"` // 用户确认的实付金额，单位：分（半自动对账用）
+	Color      bool   `json:"color"`       // 彩色（false=黑白）
+	Duplex     bool   `json:"duplex"`      // 双面
+	Landscape  bool   `json:"landscape"`   // 横版
 	CreatedAt  int64  `json:"created_at"`
 	PrintedAt  int64  `json:"printed_at"`
 }
@@ -73,6 +77,9 @@ CREATE TABLE IF NOT EXISTS jobs (
 	pay_status TEXT DEFAULT 'unpaid',
 	pay_method TEXT DEFAULT '',
 	paid_amount INTEGER DEFAULT 0,
+	color INTEGER DEFAULT 0,
+	duplex INTEGER DEFAULT 0,
+	landscape INTEGER DEFAULT 0,
 	created_at INTEGER,
 	printed_at INTEGER
 );
@@ -117,15 +124,28 @@ func Open(path string) (*Store, error) {
 		db.Close()
 		return nil, fmt.Errorf("初始化表结构失败: %w", err)
 	}
-	// 迁移：旧库补 paid_amount 列
-	if _, err := db.Exec(`ALTER TABLE jobs ADD COLUMN paid_amount INTEGER DEFAULT 0`); err != nil {
-		// 列已存在则忽略
-		_ = err
+	// 迁移：旧库补列（列已存在则忽略）
+	for _, col := range []string{
+		"paid_amount INTEGER DEFAULT 0",
+		"color INTEGER DEFAULT 0",
+		"duplex INTEGER DEFAULT 0",
+		"landscape INTEGER DEFAULT 0",
+	} {
+		_, _ = db.Exec(`ALTER TABLE jobs ADD COLUMN ` + col)
 	}
 	return &Store{db: db}, nil
 }
 
 func (s *Store) Close() error { return s.db.Close() }
+
+// Query / QueryRow 暴露底层查询（供统计等只读场景使用）。
+func (s *Store) Query(query string, args ...any) (*sql.Rows, error) {
+	return s.db.Query(query, args...)
+}
+
+func (s *Store) QueryRow(query string, args ...any) *sql.Row {
+	return s.db.QueryRow(query, args...)
+}
 
 // ---- 任务/订单 ----
 
@@ -134,28 +154,45 @@ func (s *Store) CreateJob(j *Job) error {
 		j.CreatedAt = time.Now().Unix()
 	}
 	_, err := s.db.Exec(`INSERT INTO jobs
-		(id, code, filename, file_path, status, printer, copies, paper_size, amount, pay_status, pay_method, paid_amount, created_at, printed_at)
-		VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+		(id, code, filename, file_path, status, printer, copies, paper_size, amount, pay_status, pay_method, paid_amount, color, duplex, landscape, created_at, printed_at)
+		VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
 		j.ID, j.Code, j.Filename, j.FilePath, j.Status, j.Printer,
-		j.Copies, j.PaperSize, j.Amount, j.PayStatus, j.PayMethod, j.PaidAmount, j.CreatedAt, j.PrintedAt)
+		j.Copies, j.PaperSize, j.Amount, j.PayStatus, j.PayMethod, j.PaidAmount,
+		b2i(j.Color), b2i(j.Duplex), b2i(j.Landscape), j.CreatedAt, j.PrintedAt)
 	return err
 }
 
+func b2i(b bool) int {
+	if b {
+		return 1
+	}
+	return 0
+}
+
 func (s *Store) GetJob(id string) (*Job, error) {
-	return scanJob(s.db.QueryRow(`SELECT id,code,filename,file_path,status,printer,copies,paper_size,amount,pay_status,pay_method,paid_amount,created_at,printed_at FROM jobs WHERE id=?`, id))
+	return scanJob(s.db.QueryRow(`SELECT id,code,filename,file_path,status,printer,copies,paper_size,amount,pay_status,pay_method,paid_amount,color,duplex,landscape,created_at,printed_at FROM jobs WHERE id=?`, id))
 }
 
 func (s *Store) GetJobByCode(code string) (*Job, error) {
-	return scanJob(s.db.QueryRow(`SELECT id,code,filename,file_path,status,printer,copies,paper_size,amount,pay_status,pay_method,paid_amount,created_at,printed_at FROM jobs WHERE code=?`, code))
+	return scanJob(s.db.QueryRow(`SELECT id,code,filename,file_path,status,printer,copies,paper_size,amount,pay_status,pay_method,paid_amount,color,duplex,landscape,created_at,printed_at FROM jobs WHERE code=?`, code))
 }
 
-// ListJobs 按时间倒序列出任务，可按支付状态过滤（空串表示全部）。
-func (s *Store) ListJobs(payStatus string, limit int) ([]*Job, error) {
-	q := `SELECT id,code,filename,file_path,status,printer,copies,paper_size,amount,pay_status,pay_method,paid_amount,created_at,printed_at FROM jobs`
+// ListJobs 按时间倒序列出任务。payStatus/status 均为可选过滤（空串表示不过滤）。
+// status 可取 pending/printed/failed/rejected。
+func (s *Store) ListJobs(payStatus, status string, limit int) ([]*Job, error) {
+	q := `SELECT id,code,filename,file_path,status,printer,copies,paper_size,amount,pay_status,pay_method,paid_amount,color,duplex,landscape,created_at,printed_at FROM jobs`
 	var args []any
+	var conds []string
 	if payStatus != "" {
-		q += ` WHERE pay_status=?`
+		conds = append(conds, "pay_status=?")
 		args = append(args, payStatus)
+	}
+	if status != "" {
+		conds = append(conds, "status=?")
+		args = append(args, status)
+	}
+	if len(conds) > 0 {
+		q += " WHERE " + strings.Join(conds, " AND ")
 	}
 	q += ` ORDER BY created_at DESC LIMIT ?`
 	if limit <= 0 {
@@ -171,7 +208,7 @@ func (s *Store) ListJobs(payStatus string, limit int) ([]*Job, error) {
 	var out []*Job
 	for rows.Next() {
 		j := &Job{}
-		if err := rows.Scan(&j.ID, &j.Code, &j.Filename, &j.FilePath, &j.Status, &j.Printer, &j.Copies, &j.PaperSize, &j.Amount, &j.PayStatus, &j.PayMethod, &j.PaidAmount, &j.CreatedAt, &j.PrintedAt); err != nil {
+		if err := rows.Scan(&j.ID, &j.Code, &j.Filename, &j.FilePath, &j.Status, &j.Printer, &j.Copies, &j.PaperSize, &j.Amount, &j.PayStatus, &j.PayMethod, &j.PaidAmount, &j.Color, &j.Duplex, &j.Landscape, &j.CreatedAt, &j.PrintedAt); err != nil {
 			return nil, err
 		}
 		out = append(out, j)
@@ -289,7 +326,7 @@ func (s *Store) Summary() (*Summary, error) {
 
 func scanJob(row *sql.Row) (*Job, error) {
 	j := &Job{}
-	err := row.Scan(&j.ID, &j.Code, &j.Filename, &j.FilePath, &j.Status, &j.Printer, &j.Copies, &j.PaperSize, &j.Amount, &j.PayStatus, &j.PayMethod, &j.PaidAmount, &j.CreatedAt, &j.PrintedAt)
+	err := row.Scan(&j.ID, &j.Code, &j.Filename, &j.FilePath, &j.Status, &j.Printer, &j.Copies, &j.PaperSize, &j.Amount, &j.PayStatus, &j.PayMethod, &j.PaidAmount, &j.Color, &j.Duplex, &j.Landscape, &j.CreatedAt, &j.PrintedAt)
 	if err == sql.ErrNoRows {
 		return nil, nil
 	}

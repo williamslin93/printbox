@@ -61,7 +61,7 @@ func (s *Service) Summary() (*store.Summary, error) {
 
 // ListOrders 列出订单，可按支付状态过滤。
 func (s *Service) ListOrders(payStatus string) ([]*store.Job, error) {
-	return s.store.ListJobs(payStatus, 500)
+	return s.store.ListJobs(payStatus, "", 500)
 }
 
 // MarkPaid 标记订单已支付（待对账）。

@@ -57,6 +57,10 @@ func New(cfg *config.Config, svc *service.Service) *gin.Engine {
 	r.GET("/air/:code", func(c *gin.Context) {
 		c.Data(http.StatusOK, "text/html; charset=utf-8", mustAsset("air.html"))
 	})
+	// 内部扫码通道页（免付款直接打印；上传接口校验通道码）
+	r.GET("/in/:code", func(c *gin.Context) {
+		c.Data(http.StatusOK, "text/html; charset=utf-8", mustAsset("internal.html"))
+	})
 
 	// 管理后台页面（页面公开，数据接口鉴权）
 	r.GET("/admin", func(c *gin.Context) {
@@ -350,6 +354,16 @@ func New(cfg *config.Config, svc *service.Service) *gin.Engine {
 		c.JSON(http.StatusOK, gin.H{"code": 0, "data": sm})
 	})
 
+	// 首页统计图表（近15天趋势 / 打印机使用 / 打印方式）
+	adminGroup.GET("/api/stats", func(c *gin.Context) {
+		st, err := svc.Stats()
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+			return
+		}
+		c.JSON(http.StatusOK, gin.H{"code": 0, "data": st})
+	})
+
 	adminGroup.GET("/api/orders", func(c *gin.Context) {
 		orders, err := svc.ListOrders(c.Query("pay_status"))
 		if err != nil {
@@ -492,6 +506,96 @@ func New(cfg *config.Config, svc *service.Service) *gin.Engine {
 			return
 		}
 		c.JSON(http.StatusOK, gin.H{"code": 0})
+	})
+
+	// ---- 打印队列管理（管理接口，鉴权）----
+	// 与打印日志合并：status 过滤 pending/printed/failed/rejected。
+	adminGroup.GET("/api/queue", func(c *gin.Context) {
+		list, err := svc.QueueList(c.Query("pay_status"), c.Query("status"))
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+			return
+		}
+		c.JSON(http.StatusOK, gin.H{"code": 0, "data": list})
+	})
+	// 允许打印（待审核/失败的任务立即打印）
+	adminGroup.POST("/api/queue/:id/approve", func(c *gin.Context) {
+		if err := svc.ApproveJob(c.Param("id")); err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+			return
+		}
+		c.JSON(http.StatusOK, gin.H{"code": 0})
+	})
+	// 拒绝打印
+	adminGroup.POST("/api/queue/:id/reject", func(c *gin.Context) {
+		if err := svc.RejectJob(c.Param("id")); err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+			return
+		}
+		c.JSON(http.StatusOK, gin.H{"code": 0})
+	})
+
+	// ---- 队列 / 内部通道设置（管理接口，鉴权）----
+	adminGroup.GET("/api/queue/settings", func(c *gin.Context) {
+		qs, err := svc.GetQueueSettings()
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+			return
+		}
+		c.JSON(http.StatusOK, gin.H{"code": 0, "data": qs})
+	})
+	adminGroup.POST("/api/queue/settings", func(c *gin.Context) {
+		var qs service.QueueSettings
+		if err := c.ShouldBindJSON(&qs); err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "参数错误"})
+			return
+		}
+		if err := svc.SaveQueueSettings(&qs); err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+			return
+		}
+		c.JSON(http.StatusOK, gin.H{"code": 0})
+	})
+	adminGroup.POST("/api/queue/settings/reset-code", func(c *gin.Context) {
+		code, err := svc.ResetInternalCode()
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+			return
+		}
+		c.JSON(http.StatusOK, gin.H{"code": 0, "data": gin.H{"internal_code": code}})
+	})
+
+	// ---- 内部扫码通道（公开接口，靠通道码校验）----
+	r.POST("/api/internal/upload", func(c *gin.Context) {
+		code := c.PostForm("code")
+		file, err := c.FormFile("file")
+		if err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "缺少文件"})
+			return
+		}
+		f, err := file.Open()
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+			return
+		}
+		defer f.Close()
+		data, err := io.ReadAll(io.LimitReader(f, 100<<20))
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+			return
+		}
+		copies, _ := strconv.Atoi(c.PostForm("copies"))
+		job, err := svc.InternalUpload(code, file.Filename, data, c.PostForm("paper_size"), copies, c.PostForm("printer"))
+		if err != nil {
+			// 上传已入队（打印失败可重试）时返回 200 + job，让页面提示可重试
+			if job != nil {
+				c.JSON(http.StatusOK, gin.H{"code": 1, "data": job, "error": err.Error()})
+				return
+			}
+			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+			return
+		}
+		c.JSON(http.StatusOK, gin.H{"code": 0, "data": job})
 	})
 
 	// ---- 二维码生成（管理接口，鉴权）----

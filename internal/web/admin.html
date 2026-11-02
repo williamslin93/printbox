@@ -65,9 +65,10 @@ pre{background:#0f172a;color:#e2e8f0;padding:14px;border-radius:10px;overflow-x:
     <a data-v="tpl">🧩 模板打印</a>
     <a data-v="api">🔗 接口打印</a>
     <a data-v="local">🖨️ 本机打印</a>
+    <a data-v="idphoto">🖼️ 证件排版</a>
     <div class="group">管理</div>
     <a data-v="printers">🖨️ 打印机管理</a>
-    <a data-v="logs">📄 打印日志</a>
+    <a data-v="logs">📄 打印队列 / 日志</a>
     <a data-v="devices">🌐 网络设备</a>
     <a data-v="storage">📦 文档存储</a>
     <a data-v="settings">⚙️ 系统设置</a>
@@ -85,6 +86,23 @@ pre{background:#0f172a;color:#e2e8f0;padding:14px;border-radius:10px;overflow-x:
     <div class="card"><div class="label">累计收入</div><div class="value" id="h-gi">¥0.00</div></div>
     <div class="card"><div class="label">今日订单</div><div class="value" id="h-to">0</div></div>
     <div class="card"><div class="label">待对账</div><div class="value" id="h-pv">0</div></div>
+  </div>
+  <div class="cards">
+    <div class="card" style="cursor:pointer" onclick="switchView('local')"><div class="label">📄 普通打印</div><div class="value" style="font-size:15px">选择文件快速打印</div></div>
+    <div class="card" style="cursor:pointer" onclick="switchView('local');setTimeout(()=>localTab('priced'),50)"><div class="label">💰 计价打印</div><div class="value" style="font-size:15px">自动计价并打印</div></div>
+    <div class="card" style="cursor:pointer" onclick="switchView('idphoto')"><div class="label">🖼️ 证件排版</div><div class="value" style="font-size:15px">快速制证打印</div></div>
+  </div>
+  <div class="panel"><h2>打印统计</h2>
+    <div class="row" style="margin-bottom:10px">
+      <label>近15天趋势</label>
+      <button class="ghost" onclick="loadHome()">刷新</button>
+      <span class="hint" id="h-stat-summary"></span>
+    </div>
+    <div id="h-trend" style="overflow-x:auto"></div>
+    <div style="display:flex;gap:16px;flex-wrap:wrap;margin-top:14px">
+      <div style="flex:1;min-width:260px"><div class="label" style="margin-bottom:6px">打印机使用排行</div><div id="h-printers"></div></div>
+      <div style="flex:1;min-width:260px"><div class="label" style="margin-bottom:6px">打印方式分布</div><div id="h-methods"></div></div>
+    </div>
   </div>
   <div class="panel"><h2>最近订单</h2><div style="overflow-x:auto"><table><thead><tr><th>取件码</th><th>文件</th><th>金额</th><th>实付</th><th>支付</th><th>状态</th><th>时间</th></tr></thead><tbody id="h-orders"></tbody></table></div></div>
   <div class="panel"><h2>顾客自助打印入口</h2>
@@ -130,20 +148,16 @@ pre{background:#0f172a;color:#e2e8f0;padding:14px;border-radius:10px;overflow-x:
 <div class="view" id="v-api">
   <div class="pagehead"><h1>接口打印</h1></div>
   <div class="panel"><h2>发起打印（与官方协议一致）</h2>
-<pre>POST http://本机IP:10081/print
-{
-  "secret_key": "",          // 外网必填，在【系统设置→token】配置
-  "printer": "",             // 打印机名，空=默认
-  "paper_size": "A4",
-  "copies": 1,
-  "url": "https://.../file.pdf",   // url 或 base64 二选一
-  "base64": ""
-}
-
-POST http://本机IP:10081/getPrinter   → 获取打印机列表</pre>
+    <div class="row" style="margin-bottom:10px" id="api-tabs">
+      <button class="ghost" data-s="local" onclick="apiScope(this)">本机</button>
+      <button class="ghost" data-s="lan" onclick="apiScope(this)">内网</button>
+      <button class="ghost" data-s="wan" onclick="apiScope(this)">外网</button>
+    </div>
+    <div class="hint">数据 POST 给本机/内网/外网接口即可发起静默打印，可指定打印机。本机、内网端口可在【系统设置】-【高级设置】修改。</div>
+    <pre id="api-body"></pre>
   </div>
   <div class="panel"><h2>调用示例</h2>
-<pre>curl -X POST http://192.168.x.x:10081/print \
+<pre>curl -X POST http://本机IP:10081/print \
   -H "Content-Type: application/json" \
   -d '{"base64":"JVBERi0...","copies":1}'</pre>
     <div class="hint">Word/Excel 等文档请先转 PDF（Lite 版暂只支持 PDF 与图片）。</div>
@@ -153,34 +167,116 @@ POST http://本机IP:10081/getPrinter   → 获取打印机列表</pre>
 <!-- 本机打印 -->
 <div class="view" id="v-local">
   <div class="pagehead"><h1>本机打印</h1></div>
+  <div class="cards">
+    <div class="card" style="cursor:pointer" onclick="localTab('normal')"><div class="label">📄 普通打印</div><div class="value" style="font-size:16px">选择文件快速打印</div></div>
+    <div class="card" style="cursor:pointer" onclick="localTab('shot')"><div class="label">📷 截图打印</div><div class="value" style="font-size:16px">粘贴 / 拖入截图直接打</div></div>
+    <div class="card" style="cursor:pointer" onclick="switchView('idphoto')"><div class="label">🖼️ 证件排版</div><div class="value" style="font-size:16px">快速制证排版打印</div></div>
+  </div>
   <div class="panel">
-    <input type="file" id="l-file" accept=".pdf,.png,.jpg,.jpeg,.gif">
+    <h2 id="l-title">选择文件</h2>
+    <!-- 统一取件区：点击选择 / 拖拽 / Ctrl+V 粘贴截图 -->
+    <div id="l-drop" style="border:2px dashed var(--pri);border-radius:12px;padding:28px;text-align:center;cursor:pointer;background:#eff6ff"
+         tabindex="0">
+      <div style="font-size:30px">＋</div>
+      <div id="l-drop-text" style="color:var(--pri);font-size:14px;margin-top:4px">点击选择文件 · 拖拽文件到此处 · 粘贴截图（Ctrl+V）</div>
+      <input type="file" id="l-file" accept=".pdf,.png,.jpg,.jpeg,.gif,.webp,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt" style="display:none">
+    </div>
+    <div id="l-preview" class="hidden mt"></div>
     <div class="row mt">
+      <label>打印机</label><select id="l-printer" style="min-width:160px"><option value="">默认打印机</option></select>
       <label>纸张</label>
       <select id="l-paper"><option>A4</option><option>A5</option><option>A3</option><option>80mm</option></select>
       <label>份数</label><input type="number" id="l-copies" value="1" style="width:70px" min="1">
-      <label><input type="checkbox" id="l-gray"> 灰度</label>
-      <button onclick="localPrint()">直接打印</button>
+      <label>双面</label><select id="l-duplex" style="width:80px"><option value="">否</option><option value="1">是</option></select>
+      <label>色彩</label><select id="l-color" style="width:80px"><option value="">黑白</option><option value="1">彩色</option></select>
+      <label>方向</label><select id="l-land" style="width:80px"><option value="">纵向</option><option value="1">横向</option></select>
     </div>
-    <div class="hint">图片自动转 PDF；不出纸请检查「系统设置」里的打印引擎。</div>
+    <div class="row mt">
+      <button onclick="localPrint()">直接打印</button>
+      <span id="l-status" class="hint"></span>
+    </div>
+    <div class="hint">PDF / 图片 / Word / Excel / PPT 均可（Office 需 full 镜像自动转换）。截图：复制后在本区域按 Ctrl+V，或直接拖入图片。</div>
   </div>
-  <div class="panel"><h2>打印机</h2>
+  <div class="panel"><h2>局域网打印机扫描</h2>
     <div class="row"><button class="ghost" onclick="discover()">🔍 扫描局域网打印机</button><span id="l-disc" class="hint"></span></div>
     <div id="l-printers" class="mt"></div>
   </div>
 </div>
 
-<!-- 打印日志 -->
+<!-- 证件排版 -->
+<div class="view" id="v-idphoto">
+  <div class="pagehead"><h1>证件排版</h1></div>
+  <div style="display:flex;gap:14px;flex-wrap:wrap;align-items:flex-start">
+    <div class="panel" style="width:250px">
+      <h2>排版设置</h2>
+      <div class="row"><label style="width:70px">照片规格</label>
+        <select id="ip-spec" style="flex:1" onchange="renderIdPhoto()">
+          <option value="25x35">一寸 25×35mm</option>
+          <option value="35x49">二寸 35×49mm</option>
+          <option value="33x48">小二寸 33×48mm</option>
+        </select>
+      </div>
+      <div class="row mt"><label style="width:70px">纸张</label>
+        <select id="ip-paper" style="flex:1" onchange="renderIdPhoto()">
+          <option value="210x297">A4</option>
+          <option value="89x127">5寸</option>
+          <option value="102x152">6寸</option>
+        </select>
+      </div>
+      <div class="row mt"><label style="width:70px">方向</label>
+        <select id="ip-land" style="flex:1" onchange="renderIdPhoto()">
+          <option value="">纵向</option><option value="1">横向</option>
+        </select>
+      </div>
+      <div class="row mt"><label style="width:70px">间距(cm)</label>
+        <input type="number" id="ip-gap" value="0.0" min="0" max="5" step="0.1" style="width:80px" onchange="renderIdPhoto()">
+        <label>分辨率</label>
+        <select id="ip-dpi" style="width:90px" onchange="renderIdPhoto()"><option value="300">300 dpi</option><option value="150">150 dpi</option></select>
+      </div>
+      <div class="row mt"><label style="width:70px">裁切角线</label>
+        <select id="ip-mark" style="width:80px" onchange="renderIdPhoto()"><option value="1">显示</option><option value="">隐藏</option></select>
+        <label>角线颜色</label>
+        <select id="ip-mark-color" style="width:80px" onchange="renderIdPhoto()"><option value="#999999">灰色</option><option value="#000000">黑色</option><option value="#ff0000">红色</option></select>
+      </div>
+      <div class="row mt"><label style="width:70px">照片缩放</label>
+        <input type="number" id="ip-zoom" value="100" min="50" max="100" step="1" style="width:80px" onchange="renderIdPhoto()"> <span style="font-size:13px;color:var(--muted)">%</span>
+      </div>
+      <div class="mt"><input type="file" id="ip-file" accept="image/*" onchange="ipPick(this)" style="display:none">
+        <button class="ghost" onclick="$('ip-file').click()">🖼️ 选择证件照片</button>
+      </div>
+      <div class="hint" id="ip-result">请先选择照片</div>
+      <div class="row mt">
+        <button onclick="ipPrint()">打印</button>
+        <button class="ghost" onclick="ipExport('png')">导出图片</button>
+        <button class="ghost" onclick="ipExport('pdf')">导出 PDF</button>
+      </div>
+    </div>
+    <div class="panel" style="flex:1;min-width:300px;overflow:auto">
+      <h2>预览</h2>
+      <div id="ip-empty" class="hint" style="padding:40px;text-align:center">选择照片后自动排版（同规格平铺整页，可按裁切线剪裁）</div>
+      <canvas id="ip-canvas" class="hidden" style="max-width:100%;border:1px solid var(--border);border-radius:6px"></canvas>
+    </div>
+  </div>
+</div>
+
+<!-- 打印队列 / 日志 -->
 <div class="view" id="v-logs">
-  <div class="pagehead"><h1>打印日志 / 记账</h1>
+  <div class="pagehead"><h1>打印队列 / 日志</h1>
     <div class="row">
-      <select id="o-filter" onchange="loadOrders()">
-        <option value="">全部</option><option value="unpaid">待支付</option><option value="paid">待对账</option><option value="confirmed">已确认</option>
+      <select id="o-payfilter" onchange="loadOrders()">
+        <option value="">全部支付</option><option value="unpaid">待支付</option><option value="paid">待对账</option><option value="confirmed">已确认</option>
       </select>
+      <button class="ghost" onclick="loadOrders()">刷新</button>
       <button class="ghost" onclick="exportCSV()">导出 CSV</button>
     </div>
   </div>
-  <div class="panel"><div style="overflow-x:auto"><table><thead><tr><th>取件码</th><th>文件</th><th>纸张</th><th>份数</th><th>金额</th><th>实付</th><th>支付</th><th>状态</th><th>时间</th><th>操作</th></tr></thead><tbody id="o-list"></tbody></table></div></div>
+  <div class="row" style="margin-bottom:12px" id="o-tabs">
+    <button class="ghost" data-st="" onclick="queueTab(this)">全部</button>
+    <button class="ghost" data-st="pending" onclick="queueTab(this)">待审核</button>
+    <button class="ghost" data-st="printed" onclick="queueTab(this)">已打印</button>
+    <button class="ghost" data-st="rejected" onclick="queueTab(this)">已拒绝</button>
+  </div>
+  <div class="panel"><div style="overflow-x:auto"><table><thead><tr><th>取件码</th><th>文件</th><th>来源</th><th>打印机</th><th>份数</th><th>横版</th><th>颜色</th><th>单双面</th><th>纸张</th><th>金额</th><th>支付</th><th>状态</th><th>时间</th><th>操作</th></tr></thead><tbody id="o-list"></tbody></table></div></div>
 </div>
 
 <!-- 打印机管理 -->
@@ -232,6 +328,21 @@ POST http://本机IP:10081/getPrinter   → 获取打印机列表</pre>
     </div>
     <button class="mt" onclick="saveBilling()">保存设置</button>
   </div>
+  <div class="panel"><h2>打印队列与内部通道</h2>
+    <div class="row">
+      <label>队列审核</label>
+      <select id="s-review" style="width:200px"><option value="off">关闭（顾客自行取件打印）</option><option value="on">开启（上传后需管理员允许打印）</option></select>
+    </div>
+    <div class="row mt"><label>内部通道链接</label><input type="text" id="s-internal" style="flex:1" readonly><button class="ghost" onclick="copyInternal()">复制链接</button></div>
+    <div class="row mt">
+      <img id="s-internal-qr" style="width:120px;height:120px;border:1px solid var(--border);border-radius:8px" alt="内部通道二维码">
+      <div>
+        <div class="hint">店员扫码即可免付款直接打印（纸质单据、内部文件等）。<br>请勿对外分享；泄露可点下方重置。</div>
+        <button class="danger mt" onclick="resetInternal()">重置通道码</button>
+      </div>
+    </div>
+    <button class="mt" onclick="saveQueueSettings()">保存队列设置</button>
+  </div>
   <div class="panel"><h2>访问令牌（Access Token）</h2>
     <div class="row"><input type="text" id="s-token" style="flex:1" placeholder="与服务端 OP_SERVER_TOKEN 保持一致"><button onclick="saveToken()">保存令牌</button></div>
     <div class="hint">服务端设置 OP_SERVER_TOKEN 后，管理接口需携带此令牌。令牌仅保存在浏览器本地（localStorage），用于访问当前后台。</div>
@@ -275,12 +386,13 @@ async function api(u,o){
 }
 
 /* 导航 */
-document.querySelectorAll('#nav a').forEach(a => a.onclick = () => {
-  document.querySelectorAll('#nav a').forEach(x=>x.classList.remove('on'));
+document.querySelectorAll('#nav a').forEach(a => a.onclick = () => switchView(a.dataset.v));
+function switchView(v){
+  document.querySelectorAll('#nav a').forEach(x=>x.classList.toggle('on', x.dataset.v===v));
   document.querySelectorAll('.view').forEach(x=>x.classList.remove('on'));
-  a.classList.add('on'); $('v-'+a.dataset.v).classList.add('on');
-  ({home:loadHome, air:loadShares, logs:loadOrders, devices:loadDevices, settings:loadBilling, account:loadAccount, printers:loadPrinters, storage:loadStorage})[a.dataset.v]?.();
-});
+  const el=$('v-'+v); if(el) el.classList.add('on');
+  ({home:loadHome, air:loadShares, logs:loadOrders, devices:loadDevices, settings:loadBilling, account:loadAccount, printers:loadPrinters, storage:loadStorage, local:loadLocal, idphoto:null, api:loadApi})[v]?.();
+}
 
 /* 首页 */
 let publicBase = location.origin;
@@ -294,6 +406,28 @@ async function loadHome(){
   publicBase=(dev.public_url||location.origin).replace(/\/+$/,'');
   $('h-url').value = publicBase + '/';
   $('h-qr').src = '/api/qr?content=' + encodeURIComponent(publicBase + '/');
+  renderStats((await api('/api/stats')).data||{});
+}
+function renderStats(st){
+  $('h-stat-summary').textContent=`今日打印 ${st.today_copies||0} 份 · 累计 ${st.total_copies||0} 份 · 打印机 ${st.printer_count||0} 台`;
+  const trend=st.trend||[];
+  const W=720,H=180,padL=30,padB=22,padT=8,padR=8;
+  const max=Math.max(1,...trend.map(p=>p.self+p.interface+p.air+p.internal));
+  const n=trend.length||1;
+  const x=i=>padL+(W-padL-padR)*i/(n-1);
+  const y=v=>H-padB-(H-padT-padB)*v/max;
+  const lines=[['self','#2563eb','自助'],['interface','#16a34a','接口/本机'],['air','#d97706','隔空'],['internal','#dc2626','内部']];
+  let svg=`<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" style="max-width:100%">`;
+  for(let g=0;g<=4;g++){const vv=max*g/4,yy=y(vv);svg+=`<line x1="${padL}" y1="${yy}" x2="${W-padR}" y2="${yy}" stroke="#eee"/><text x="${padL-6}" y="${yy+3}" font-size="10" fill="#999" text-anchor="end">${Math.round(vv)}</text>`;}
+  lines.forEach(([k,c])=>{let pts=trend.map((p,i)=>x(i)+','+y(p[k])).join(' ');svg+=`<polyline points="${pts}" fill="none" stroke="${c}" stroke-width="2"/>`;});
+  trend.forEach((p,i)=>{if(i%2===0)svg+=`<text x="${x(i)}" y="${H-8}" font-size="9" fill="#999" text-anchor="middle">${p.date}</text>`;});
+  svg+='</svg>';
+  svg+='<div class="row" style="font-size:12px;margin-top:4px">'+lines.map(([k,c,nm])=>`<span style="color:${c}">● ${nm}</span>`).join(' ')+'</div>';
+  $('h-trend').innerHTML=svg;
+  const pu=st.printer_usage||[], pmax=Math.max(1,...pu.map(o=>o.count));
+  $('h-printers').innerHTML=pu.map(o=>`<div class="row" style="margin-bottom:6px"><span style="width:110px;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${o.name}">${o.name}</span><div style="flex:1;background:#eef;border-radius:4px;height:14px"><div style="width:${o.count/pmax*100}%;background:#2563eb;height:14px;border-radius:4px"></div></div><span style="width:40px;text-align:right;font-size:12px">${o.count}</span></div>`).join('')||'<span class="hint">暂无数据</span>';
+  const mt=st.methods||[], mmax=Math.max(1,...mt.map(o=>o.count));
+  $('h-methods').innerHTML=mt.map(o=>`<div class="row" style="margin-bottom:6px"><span style="width:110px;font-size:12px">${o.name}</span><div style="flex:1;background:#f0fdf4;border-radius:4px;height:14px"><div style="width:${o.count/mmax*100}%;background:#16a34a;height:14px;border-radius:4px"></div></div><span style="width:40px;text-align:right;font-size:12px">${o.count}</span></div>`).join('')||'<span class="hint">暂无数据</span>';
 }
 function copyUrl(){ $('h-url').select(); document.execCommand('copy'); alert('已复制，可生成二维码贴在打印机旁'); }
 function downloadQR(){
@@ -315,6 +449,68 @@ async function createShare(){
 async function delShare(c){ if(!confirm('删除分享 '+c+'？'))return; await api('/api/air/delete',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code:c})}); loadShares(); }
 
 /* 本机打印 */
+let localFile = null;
+let pricedMode = false;
+async function loadLocal(){
+  // 填充打印机下拉
+  try{
+    const r=await api('/getPrinter',{method:'POST'});
+    const sel=$('l-printer');
+    sel.innerHTML='<option value="">默认打印机</option>';
+    (r.data||[]).forEach(p=>{const o=document.createElement('option');o.value=p;o.textContent=p;sel.appendChild(o);});
+  }catch(e){}
+}
+function localTab(t){
+  pricedMode = t==='priced';
+  $('l-drop').focus();
+  $('l-status').textContent = pricedMode ? '💰 计价模式：打印后按「份数 × 单价」自动计入账单（打印队列可见金额）' : (t==='shot' ? '截图模式：复制截图后按 Ctrl+V 粘贴，或拖入图片' : '');
+}
+function setLocalFile(f){
+  if(!f)return;
+  localFile=f;
+  const pv=$('l-preview'); pv.classList.remove('hidden');
+  if(/^image\//.test(f.type)){
+    const img=new Image(); img.src=URL.createObjectURL(f);
+    img.style.cssText='max-width:220px;max-height:160px;border:1px solid var(--border);border-radius:8px';
+    pv.innerHTML=''; pv.appendChild(img);
+  }else{
+    pv.innerHTML='<span class="hint">已选择：'+f.name+'（'+(f.size/1024).toFixed(0)+' KB）</span>';
+  }
+  $('l-drop-text').textContent='已选择：'+f.name+'，点击可重新选择';
+}
+$('l-drop').onclick=()=>$('l-file').click();
+$('l-file').onchange=e=>setLocalFile(e.target.files[0]);
+$('l-drop').ondragover=e=>{e.preventDefault();$('l-drop').style.background='#dbeafe';};
+$('l-drop').ondragleave=()=>$('l-drop').style.background='#eff6ff';
+$('l-drop').ondrop=e=>{
+  e.preventDefault();$('l-drop').style.background='#eff6ff';
+  const f=e.dataTransfer.files[0]; if(f)setLocalFile(f);
+};
+// 粘贴截图：本机打印页可见时生效
+document.addEventListener('paste', e=>{
+  if(!$('v-local').classList.contains('on'))return;
+  const items=(e.clipboardData||{}).items||[];
+  for(const it of items){
+    if(it.type.indexOf('image')===0){
+      const f=it.getAsFile();
+      if(f){ setLocalFile(new File([f],'截图_'+Date.now()+'.png',{type:f.type})); e.preventDefault(); }
+      return;
+    }
+  }
+});
+async function localPrint(){
+  const f=localFile; if(!f)return alert('请先选择或粘贴文件');
+  $('l-status').textContent='发送中...';
+  const b64=btoa(String.fromCharCode(...new Uint8Array(await f.arrayBuffer())));
+  const r=await api('/print',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
+    base64:b64, printer:$('l-printer').value, paper_size:$('l-paper').value,
+    copies:+$('l-copies').value||1, duplex:$('l-duplex').value==='1',
+    grayscale:$('l-color').value!=='1', landscape:$('l-land').value==='1',
+    price:pricedMode
+  })});
+  if(r.code===0){$('l-status').textContent=(pricedMode?'💰 已计价打印并计入账单':'✅ 已发送打印');localFile=null;$('l-file').value='';$('l-preview').classList.add('hidden');$('l-drop-text').textContent='点击选择文件 · 拖拽文件到此处 · 粘贴截图（Ctrl+V）';}
+  else $('l-status').textContent='❌ 失败: '+(r.error||'');
+}
 async function discover(){
   $('l-disc').textContent='扫描中...';
   const r=await api('/api/discover');
@@ -322,26 +518,42 @@ async function discover(){
   $('l-disc').textContent=list.length?('发现 '+list.length+' 台'):'未发现';
   $('l-printers').innerHTML=list.map(p=>`<div class="hint">• ${p.name} — ${p.ip}:${p.port} ${p.model||''}</div>`).join('');
 }
-async function localPrint(){
-  const f=$('l-file').files[0]; if(!f)return alert('请选择文件');
-  const b64=btoa(String.fromCharCode(...new Uint8Array(await f.arrayBuffer())));
-  const r=await api('/print',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({base64:b64,paper_size:$('l-paper').value,copies:+$('l-copies').value,grayscale:$('l-gray').checked})});
-  r.code===0?alert('已发送打印'):alert('失败: '+(r.error||''));
-}
 
-/* 日志 */
-async function loadOrders(){
-  const list=(await api('/api/orders?pay_status='+encodeURIComponent($('o-filter').value))).data||[];
-  $('o-list').innerHTML=list.map(o=>{
-    let ops=o.pay_status==='unpaid'?`<button class="ghost" onclick="op('${o.id}','paid')">标记已付</button>`:o.pay_status==='paid'?`<button class="ok" onclick="op('${o.id}','confirm')">确认到账</button>`:'';
-    return `<tr><td>${o.code||'-'}</td><td>${o.filename||''}</td><td>${o.paper_size||''}</td><td>${o.copies}</td><td>${fmt(o.amount)}</td><td>${o.paid_amount>0?fmt(o.paid_amount):'-'}</td><td><span class="tag ${o.pay_status}">${{unpaid:'待支付',paid:'待对账',confirmed:'已确认'}[o.pay_status]}</span></td><td><span class="tag printed">${o.status}</span></td><td>${ts(o.created_at)}</td><td>${ops}</td></tr>`;
-  }).join('');
+/* 打印队列 / 日志 */
+let queueStatus='';
+function queueTab(btn){
+  queueStatus=btn.dataset.st;
+  document.querySelectorAll('#o-tabs button').forEach(b=>{
+    const on=b===btn;
+    b.style.background=on?'var(--pri)':'';
+    b.style.color=on?'#fff':'';
+  });
+  loadOrders();
 }
-async function op(id,act){ await api('/api/orders/'+id+'/'+act,{method:'POST',body:'method=wechat'}); loadOrders(); }
+const srcName = m => ({internal:'内部通道',interface:'接口打印',air:'隔空打印',wechat:'扫码支付',alipay:'扫码支付',cash:'现金'}[m]||'顾客扫码');
+const stTag = s => ({pending:'待审核',printed:'已打印',failed:'失败',rejected:'已拒绝'}[s]||s);
+async function loadOrders(){
+  const list=(await api('/api/queue?status='+encodeURIComponent(queueStatus)+'&pay_status='+encodeURIComponent($('o-payfilter').value))).data||[];
+  $('o-list').innerHTML=list.map(o=>{
+    let ops='';
+    if(o.pay_status==='unpaid') ops+=`<button class="ghost" onclick="payOp('${o.id}','paid')">标记已付</button>`;
+    else if(o.pay_status==='paid') ops+=`<button class="ghost" onclick="payOp('${o.id}','confirm')">确认到账</button>`;
+    if(o.status==='pending'||o.status==='failed'||o.status==='rejected'){
+      ops+=`<button class="ok" onclick="queueOp('${o.id}','approve')">允许打印</button><button class="danger" onclick="queueOp('${o.id}','reject')">拒绝</button>`;
+    }
+    return `<tr><td>${o.code||'-'}</td><td>${o.filename||''}</td><td>${srcName(o.pay_method)}</td><td>${o.printer||'-'}</td><td>${o.copies}</td><td>${o.landscape?'是':'否'}</td><td>${o.color?'彩色':'黑白'}</td><td>${o.duplex?'双面':'单面'}</td><td>${o.paper_size||''}</td><td>${o.amount>0?fmt(o.amount):'免费'}</td><td><span class="tag ${o.pay_status}">${{unpaid:'待支付',paid:'待对账',confirmed:'已确认'}[o.pay_status]}</span></td><td><span class="tag ${o.status==='printed'?'confirmed':o.status==='rejected'?'unpaid':'paid'}">${stTag(o.status)}</span></td><td>${ts(o.created_at)}</td><td>${ops}</td></tr>`;
+  }).join('')||'<tr><td colspan=11 class="hint">暂无数据</td></tr>';
+}
+async function queueOp(id,act){
+  const r=await api('/api/queue/'+id+'/'+act,{method:'POST',body:'{}'});
+  if(r.code!==0)alert(r.error||'操作失败');
+  loadOrders();
+}
+async function payOp(id,act){ await api('/api/orders/'+id+'/'+act,{method:'POST',body:'method=wechat'}); loadOrders(); }
 async function exportCSV(){
-  const list=(await api('/api/orders')).data||[];
-  let csv='取件码,文件名,纸张,份数,金额(元),实付(元),支付状态,打印状态,时间\n';
-  list.forEach(o=>csv+=[o.code||'','"'+(o.filename||'')+'"',o.paper_size||'',o.copies,(o.amount/100).toFixed(2),(o.paid_amount>0?(o.paid_amount/100).toFixed(2):''),o.pay_status,o.status,ts(o.created_at)].join(',')+'\n');
+  const list=(await api('/api/queue')).data||[];
+  let csv='取件码,文件名,来源,打印机,纸张,份数,金额(元),支付状态,打印状态,时间\n';
+  list.forEach(o=>csv+=[o.code||'','"'+(o.filename||'')+'"',srcName(o.pay_method),'"'+(o.printer||'')+'"',o.paper_size||'',o.copies,(o.amount/100).toFixed(2),o.pay_status,o.status,ts(o.created_at)].join(',')+'\n');
   const a=document.createElement('a');a.href='data:text/csv;charset=utf-8,\ufeff'+encodeURIComponent(csv);a.download='orders.csv';a.click();
 }
 
@@ -357,12 +569,29 @@ async function loadDevices(){
 async function dev(ip,act){ await api('/api/devices/'+act,{method:'POST',body:'ip='+encodeURIComponent(ip)}); loadDevices(); }
 
 /* 设置 */
+let internalUrl='';
 async function loadBilling(){
   const b=(await api('/api/billing')).data||{};
   $('s-mode').value=b.pay_mode||'trust'; $('s-price').value=b.unit_price||20; $('s-notice').value=b.notice||'';
   $('s-token').value=getToken();
   if(b.wechat_qr){$('s-wimg').src=b.wechat_qr;$('s-wimg').classList.remove('hidden')}
   if(b.alipay_qr){$('s-aimg').src=b.alipay_qr;$('s-aimg').classList.remove('hidden')}
+  const q=(await api('/api/queue/settings')).data||{};
+  $('s-review').value=q.queue_review?'on':'off';
+  internalUrl=(publicBase.replace(/\/+$/,''))+'/in/'+(q.internal_code||'');
+  $('s-internal').value=internalUrl;
+  $('s-internal-qr').src='/api/qr?content='+encodeURIComponent(internalUrl);
+}
+async function saveQueueSettings(){
+  const r=await api('/api/queue/settings',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({queue_review:$('s-review').value==='on',internal_code:($('s-internal').value.split('/in/')[1]||'')})});
+  r.code===0?alert('队列设置已保存'):alert(r.error||'保存失败');
+}
+function copyInternal(){ $('s-internal').select(); document.execCommand('copy'); alert('内部通道链接已复制'); }
+async function resetInternal(){
+  if(!confirm('重置后旧二维码立即失效，确定？'))return;
+  const r=await api('/api/queue/settings/reset-code',{method:'POST',body:'{}'});
+  if(r.code===0){alert('已重置');loadBilling();}
 }
 function saveToken(){
   const t=$('s-token').value.trim();
@@ -405,7 +634,39 @@ async function resetSecret(){
   alert('新 secret_key 已生成，请复制保存并重启容器（OP_SERVER_TOKEN）后生效');
 }
 
-/* 打印机管理 */
+/* 接口打印 */
+let apiBase={local:'',lan:'',wan:''}, apiCur='local';
+async function loadApi(){
+  const dev=(await api('/api/device')).data||{};
+  const port=dev.port||10081;
+  apiBase.local='http://127.0.0.1:'+port;
+  apiBase.lan='http://'+location.hostname+':'+port;
+  apiBase.wan=(dev.public_url||'').replace(/\/+$/,'');
+  renderApi();
+}
+function apiScope(btn){
+  apiCur=btn.dataset.s;
+  document.querySelectorAll('#api-tabs button').forEach(b=>{const on=b===btn;b.style.background=on?'var(--pri)':'';b.style.color=on?'#fff':'';});
+  renderApi();
+}
+function renderApi(){
+  const base=apiBase[apiCur]||apiBase.lan;
+  $('api-body').textContent=
+`获取打印机 API    POST ${base}/getPrinter
+发起打印 API      POST ${base}/print
+
+{
+  "secret_key": "",        // 外网必填，在【系统设置】- token 配置
+  "printer": "",           // 打印机名，空=默认
+  "paper_size": "A4",
+  "copies": 1,
+  "url": "",               // url / base64 二选一
+  "base64": "",
+  "duplex": false,
+  "grayscale": false,
+  "landscape": false
+}`;
+}
 async function loadPrinters(){
   const list=(await api('/api/printers')).data||[];
   $('p-list').innerHTML=list.map(p=>`<tr>
@@ -456,6 +717,81 @@ async function delFile(name){
   if(!confirm('删除 '+name+'？'))return;
   await api('/api/storage/file?name='+encodeURIComponent(name),{method:'DELETE'});
   loadStorage();
+}
+
+/* 证件排版 */
+const MM = dpi => dpi/25.4; // mm → px
+let ipImg = null;
+function ipPick(inp){
+  const f=inp.files[0]; if(!f)return;
+  const img=new Image();
+  img.onload=()=>{ ipImg=img; renderIdPhoto(); };
+  img.src=URL.createObjectURL(f);
+}
+function renderIdPhoto(){
+  if(!ipImg)return;
+  const [pw,ph]=$('ip-paper').value.split('x').map(Number);
+  let wmm=pw, hmm=ph;
+  if($('ip-land').value==='1'){ [wmm,hmm]=[hmm,wmm]; }
+  const [spw,sph]=$('ip-spec').value.split('x').map(Number);
+  const dpi=+$('ip-dpi').value, gapCm=+$('ip-gap').value||0, gapMm=gapCm*10;
+  const mark=$('ip-mark').value==='1', markColor=$('ip-mark-color').value;
+  const zoom=(+$('ip-zoom').value||100)/100;
+  const k=MM(dpi);
+  const cv=$('ip-canvas'), ctx=cv.getContext('2d');
+  cv.width=Math.round(wmm*k); cv.height=Math.round(hmm*k);
+  cv.classList.remove('hidden'); $('ip-empty').classList.add('hidden');
+  ctx.fillStyle='#fff'; ctx.fillRect(0,0,cv.width,cv.height);
+  // 网格排布：2mm 页边距，居中
+  const margin=2, cellW=spw+gapMm, cellH=sph+gapMm;
+  const cols=Math.max(1,Math.floor((wmm-2*margin+gapMm)/cellW));
+  const rows=Math.max(1,Math.floor((hmm-2*margin+gapMm)/cellH));
+  const usedW=cols*cellW-gapMm, usedH=rows*cellH-gapMm;
+  const ox=Math.round(((wmm-usedW)/2)*k), oy=Math.round(((hmm-usedH)/2)*k);
+  const cw=Math.round(spw*k), ch=Math.round(sph*k), gp=Math.round(gapMm*k);
+  // 照片缩放（格内居中缩小，留白）
+  const dw=cw*zoom, dh=ch*zoom;
+  const scale=Math.max(dw/ipImg.width, dh/ipImg.height);
+  const sw=dw/scale, sh=dh/scale, sx=(ipImg.width-sw)/2, sy=(ipImg.height-sh)/2;
+  for(let r=0;r<rows;r++)for(let c=0;c<cols;c++){
+    const gx=ox+c*(cw+gp), gy=oy+r*(ch+gp);
+    ctx.drawImage(ipImg, sx,sy,sw,sh, gx+(cw-dw)/2, gy+(ch-dh)/2, dw,dh);
+    if(mark){ // 裁切角线
+      ctx.strokeStyle=markColor; ctx.lineWidth=Math.max(1,dpi/300);
+      const L=Math.round(2*k); // 2mm 角线
+      [[gx,gy,1,1],[gx+cw,gy,-1,1],[gx,gy+ch,1,-1],[gx+cw,gy+ch,-1,-1]].forEach(([px,py,dx,dy])=>{
+        ctx.beginPath(); ctx.moveTo(px+dx,py); ctx.lineTo(px+dx,py+dy*L); ctx.moveTo(px,py+dy); ctx.lineTo(px+dx*L,py+dy); ctx.stroke();
+      });
+    }
+  }
+  $('ip-result').innerHTML=`排版 <b style="color:var(--danger)">${cols} × ${rows} = ${cols*rows}</b> 张/页（${spw}×${sph}mm，${wmm}×${hmm}mm 纸张）`;
+}
+function ipCanvas(){
+  if($('ip-canvas').classList.contains('hidden')){alert('请先选择照片');return null;}
+  return $('ip-canvas');
+}
+async function ipPrint(){
+  const cv=ipCanvas(); if(!cv)return;
+  const b64=cv.toDataURL('image/jpeg',0.92).split(',')[1];
+  const r=await api('/print',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
+    base64:b64, paper_size:$('ip-paper').value==='210x297'?'A4':($('ip-paper').value==='89x127'?'5寸':'6寸'),
+    copies:1, grayscale:false
+  })});
+  r.code===0?alert('已发送打印'):alert('失败: '+(r.error||''));
+}
+function ipExport(type){
+  const cv=ipCanvas(); if(!cv)return;
+  if(type==='png'){ const a=document.createElement('a'); a.href=cv.toDataURL('image/png'); a.download='证件排版.png'; a.click(); return; }
+  // 导出 PDF：复用服务端图片转 PDF
+  const fd=new FormData();
+  cv.toBlob(async blob=>{
+    fd.append('file', blob, 'idphoto.png');
+    const resp=await fetch('/upload/convert',{method:'POST',body:fd});
+    const pdfBlob=await resp.blob();
+    const url=URL.createObjectURL(pdfBlob);
+    const l=document.createElement('a'); l.href=url; l.download='证件排版.pdf'; l.click();
+    setTimeout(()=>URL.revokeObjectURL(url),5000);
+  },'image/png');
 }
 
 loadHome();

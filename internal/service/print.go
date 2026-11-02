@@ -29,6 +29,9 @@ type PrintRequest struct {
 	Duplex    bool   `json:"duplex"`
 	Landscape bool   `json:"landscape"`
 	NUp       int    `json:"nup"`
+	// 扩展：计价打印（本机打印场景，按份数×单价计费，计入账单）
+	Price     bool   `json:"price"`
+	PayMethod string `json:"pay_method"` // 覆盖记录方式，默认 interface
 }
 
 // Print 执行打印任务，返回任务 ID。
@@ -77,6 +80,15 @@ func (s *Service) Print(req PrintRequest) (string, error) {
 	}
 
 	now := time.Now().Unix()
+	payMethod := req.PayMethod
+	if payMethod == "" {
+		payMethod = "interface"
+	}
+	amount := 0
+	if req.Price {
+		amount = s.priceFor(copies)
+		payMethod = "cash"
+	}
 	j := &store.Job{
 		ID:        jobID,
 		Filename:  filename,
@@ -84,8 +96,12 @@ func (s *Service) Print(req PrintRequest) (string, error) {
 		Printer:   printerName,
 		Copies:    copies,
 		PaperSize: paper,
-		PayStatus: "confirmed", // 接口打印默认免费/已确认
-		PayMethod: "interface",
+		Amount:    amount,
+		PayStatus: "confirmed",
+		PayMethod: payMethod,
+		Color:     !(req.Grayscale || s.cfg.Printer.Grayscale),
+		Duplex:    req.Duplex || s.cfg.Printer.Duplex,
+		Landscape: req.Landscape || s.cfg.Printer.Landscape,
 		CreatedAt: now,
 		PrintedAt: now,
 	}
