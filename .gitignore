@@ -1,0 +1,31 @@
+# ---- 编译产物 ----
+bin/
+*.exe
+*.test
+*.out
+
+# ---- Docker 镜像包（体积大，非源码）----
+*.tar
+*.tar.gz
+
+# ---- 运行时数据（数据库 / 上传文件 / 收款码，含用户隐私）----
+data/
+uploads/
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+
+# ---- 本地配置（可能含 token / 内网 IP / 设备 ID）----
+config.yml
+config.local.yml
+.env
+.env.*
+!.env.example
+
+# ---- 系统 / 编辑器 ----
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp

@@ -1,0 +1,271 @@
+// Package store 负责 SQLite 持久化：打印任务/订单、记账、系统设置。
+// 使用 modernc.org/sqlite（纯 Go 实现），交叉编译 arm64 无需 CGO。
+package store
+
+import (
+	"database/sql"
+	"encoding/json"
+	"fmt"
+	"os"
+	"path/filepath"
+	"time"
+
+	_ "modernc.org/sqlite"
+)
+
+type Store struct {
+	db *sql.DB
+}
+
+// Job 打印任务兼订单（记账）记录。
+type Job struct {
+	ID         string `json:"id"`
+	Code       string `json:"code"`       // 6 位取件码
+	Filename   string `json:"filename"`   // 原始文件名
+	FilePath   string `json:"file_path"`  // 落盘路径
+	Status     string `json:"status"`     // pending/printed/failed
+	Printer    string `json:"printer"`
+	Copies     int    `json:"copies"`
+	PaperSize  string `json:"paper_size"`
+	Amount     int    `json:"amount"`     // 金额，单位：分
+	PayStatus  string `json:"pay_status"` // unpaid/paid/confirmed
+	PayMethod  string `json:"pay_method"` // wechat/alipay/cash
+	PaidAmount int    `json:"paid_amount"` // 用户确认的实付金额，单位：分（半自动对账用）
+	CreatedAt  int64  `json:"created_at"`
+	PrintedAt  int64  `json:"printed_at"`
+}
+
+// Summary 记账统计。
+type Summary struct {
+	TodayIncome   int `json:"today_income"`
+	MonthIncome   int `json:"month_income"`
+	TotalIncome   int `json:"total_income"`
+	TodayOrders   int `json:"today_orders"`
+	MonthOrders   int `json:"month_orders"`
+	PendingVerify int `json:"pending_verify"` // 已支付待对账
+}
+
+const schema = `
+CREATE TABLE IF NOT EXISTS jobs (
+	id TEXT PRIMARY KEY,
+	code TEXT,
+	filename TEXT,
+	file_path TEXT,
+	status TEXT DEFAULT 'pending',
+	printer TEXT DEFAULT '',
+	copies INTEGER DEFAULT 1,
+	paper_size TEXT DEFAULT 'A4',
+	amount INTEGER DEFAULT 0,
+	pay_status TEXT DEFAULT 'unpaid',
+	pay_method TEXT DEFAULT '',
+	paid_amount INTEGER DEFAULT 0,
+	created_at INTEGER,
+	printed_at INTEGER
+);
+CREATE INDEX IF NOT EXISTS idx_jobs_code ON jobs(code);
+CREATE INDEX IF NOT EXISTS idx_jobs_created ON jobs(created_at);
+
+CREATE TABLE IF NOT EXISTS settings (
+	key TEXT PRIMARY KEY,
+	value TEXT
+);`
+
+// Open 打开（或创建）数据库并初始化表结构。
+func Open(path string) (*Store, error) {
+	if path == "" {
+		path = "/data/printbox.db"
+	}
+	if dir := filepath.Dir(path); dir != "" && dir != "." {
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			return nil, err
+		}
+	}
+	db, err := sql.Open("sqlite", path)
+	if err != nil {
+		return nil, err
+	}
+	if _, err := db.Exec(schema); err != nil {
+		db.Close()
+		return nil, fmt.Errorf("初始化表结构失败: %w", err)
+	}
+	// 迁移：旧库补 paid_amount 列
+	if _, err := db.Exec(`ALTER TABLE jobs ADD COLUMN paid_amount INTEGER DEFAULT 0`); err != nil {
+		// 列已存在则忽略
+		_ = err
+	}
+	return &Store{db: db}, nil
+}
+
+func (s *Store) Close() error { return s.db.Close() }
+
+// ---- 任务/订单 ----
+
+func (s *Store) CreateJob(j *Job) error {
+	if j.CreatedAt == 0 {
+		j.CreatedAt = time.Now().Unix()
+	}
+	_, err := s.db.Exec(`INSERT INTO jobs
+		(id, code, filename, file_path, status, printer, copies, paper_size, amount, pay_status, pay_method, paid_amount, created_at, printed_at)
+		VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+		j.ID, j.Code, j.Filename, j.FilePath, j.Status, j.Printer,
+		j.Copies, j.PaperSize, j.Amount, j.PayStatus, j.PayMethod, j.PaidAmount, j.CreatedAt, j.PrintedAt)
+	return err
+}
+
+func (s *Store) GetJob(id string) (*Job, error) {
+	return scanJob(s.db.QueryRow(`SELECT id,code,filename,file_path,status,printer,copies,paper_size,amount,pay_status,pay_method,paid_amount,created_at,printed_at FROM jobs WHERE id=?`, id))
+}
+
+func (s *Store) GetJobByCode(code string) (*Job, error) {
+	return scanJob(s.db.QueryRow(`SELECT id,code,filename,file_path,status,printer,copies,paper_size,amount,pay_status,pay_method,paid_amount,created_at,printed_at FROM jobs WHERE code=?`, code))
+}
+
+// ListJobs 按时间倒序列出任务，可按支付状态过滤（空串表示全部）。
+func (s *Store) ListJobs(payStatus string, limit int) ([]*Job, error) {
+	q := `SELECT id,code,filename,file_path,status,printer,copies,paper_size,amount,pay_status,pay_method,paid_amount,created_at,printed_at FROM jobs`
+	var args []any
+	if payStatus != "" {
+		q += ` WHERE pay_status=?`
+		args = append(args, payStatus)
+	}
+	q += ` ORDER BY created_at DESC LIMIT ?`
+	if limit <= 0 {
+		limit = 200
+	}
+	args = append(args, limit)
+
+	rows, err := s.db.Query(q, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []*Job
+	for rows.Next() {
+		j := &Job{}
+		if err := rows.Scan(&j.ID, &j.Code, &j.Filename, &j.FilePath, &j.Status, &j.Printer, &j.Copies, &j.PaperSize, &j.Amount, &j.PayStatus, &j.PayMethod, &j.PaidAmount, &j.CreatedAt, &j.PrintedAt); err != nil {
+			return nil, err
+		}
+		out = append(out, j)
+	}
+	return out, rows.Err()
+}
+
+func (s *Store) UpdateJobStatus(id, status string) error {
+	_, err := s.db.Exec(`UPDATE jobs SET status=? WHERE id=?`, status, id)
+	return err
+}
+
+func (s *Store) MarkPrinted(id string) error {
+	_, err := s.db.Exec(`UPDATE jobs SET status='printed', printed_at=? WHERE id=?`, time.Now().Unix(), id)
+	return err
+}
+
+func (s *Store) SetPayStatus(id, status, method string) error {
+	_, err := s.db.Exec(`UPDATE jobs SET pay_status=?, pay_method=? WHERE id=?`, status, method, id)
+	return err
+}
+
+// SetPaidAmount 记录用户确认的实付金额并标记为已支付（待对账）。
+func (s *Store) SetPaidAmount(id, method string, paidAmount int) error {
+	_, err := s.db.Exec(`UPDATE jobs SET pay_status='paid', pay_method=?, paid_amount=? WHERE id=?`, method, paidAmount, id)
+	return err
+}
+
+// ---- 系统设置 ----
+
+func (s *Store) SetSetting(key, value string) error {
+	_, err := s.db.Exec(`INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value`, key, value)
+	return err
+}
+
+func (s *Store) GetSetting(key string) (string, error) {
+	var v string
+	err := s.db.QueryRow(`SELECT value FROM settings WHERE key=?`, key).Scan(&v)
+	if err == sql.ErrNoRows {
+		return "", nil
+	}
+	return v, err
+}
+
+// ListSettingsByPrefix 返回所有指定前缀的设置（不含前缀）。
+func (s *Store) ListSettingsByPrefix(prefix string) (map[string]string, error) {
+	rows, err := s.db.Query(`SELECT key, value FROM settings WHERE key LIKE ?`, prefix+"%")
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := make(map[string]string)
+	for rows.Next() {
+		var k, v string
+		if err := rows.Scan(&k, &v); err != nil {
+			return nil, err
+		}
+		out[k[len(prefix):]] = v
+	}
+	return out, rows.Err()
+}
+
+// DeleteSetting 删除指定设置。
+func (s *Store) DeleteSetting(key string) error {
+	_, err := s.db.Exec(`DELETE FROM settings WHERE key=?`, key)
+	return err
+}
+
+// SetJSONSetting 将结构体以 JSON 形式存入设置。
+func (s *Store) SetJSONSetting(key string, v any) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+	return s.SetSetting(key, string(b))
+}
+
+func (s *Store) GetJSONSetting(key string, out any) error {
+	v, err := s.GetSetting(key)
+	if err != nil || v == "" {
+		return err
+	}
+	return json.Unmarshal([]byte(v), out)
+}
+
+// ---- 统计 ----
+
+func (s *Store) Summary() (*Summary, error) {
+	now := time.Now()
+	todayStart := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location()).Unix()
+	monthStart := time.Date(now.Year(), now.Month(), 1, 0, 0, 0, 0, now.Location()).Unix()
+
+	sm := &Summary{}
+	// 收入按"已支付/已确认"统计
+	if err := s.db.QueryRow(`SELECT COALESCE(SUM(amount),0) FROM jobs WHERE created_at>=? AND pay_status IN ('paid','confirmed')`, todayStart).Scan(&sm.TodayIncome); err != nil {
+		return nil, err
+	}
+	if err := s.db.QueryRow(`SELECT COALESCE(SUM(amount),0) FROM jobs WHERE created_at>=? AND pay_status IN ('paid','confirmed')`, monthStart).Scan(&sm.MonthIncome); err != nil {
+		return nil, err
+	}
+	if err := s.db.QueryRow(`SELECT COALESCE(SUM(amount),0) FROM jobs WHERE pay_status IN ('paid','confirmed')`).Scan(&sm.TotalIncome); err != nil {
+		return nil, err
+	}
+	if err := s.db.QueryRow(`SELECT COUNT(*) FROM jobs WHERE created_at>=?`, todayStart).Scan(&sm.TodayOrders); err != nil {
+		return nil, err
+	}
+	if err := s.db.QueryRow(`SELECT COUNT(*) FROM jobs WHERE created_at>=?`, monthStart).Scan(&sm.MonthOrders); err != nil {
+		return nil, err
+	}
+	if err := s.db.QueryRow(`SELECT COUNT(*) FROM jobs WHERE pay_status='paid'`).Scan(&sm.PendingVerify); err != nil {
+		return nil, err
+	}
+	return sm, nil
+}
+
+func scanJob(row *sql.Row) (*Job, error) {
+	j := &Job{}
+	err := row.Scan(&j.ID, &j.Code, &j.Filename, &j.FilePath, &j.Status, &j.Printer, &j.Copies, &j.PaperSize, &j.Amount, &j.PayStatus, &j.PayMethod, &j.PaidAmount, &j.CreatedAt, &j.PrintedAt)
+	if err == sql.ErrNoRows {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return j, nil
+}

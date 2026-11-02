@@ -1,0 +1,31 @@
+# PrintBox 配置示例
+# 通过环境变量 OP_* 可覆盖对应字段（见 README）
+
+server:
+  host: 0.0.0.0
+  port: 10081          # 服务监听端口
+  token: ""            # 外网接口鉴权 secret_key，留空=局域网不鉴权
+
+printer:
+  engine: auto        # auto(自动发现IPP打印机) / raw(TCP 9100) / ipp / cups(宿主 CUPS) / file(调试)
+  name: PrintBox
+  rawHost: 192.168.1.100   # 示例占位，仅 raw/ipp 引擎需要，auto 模式自动发现
+  rawPort: 9100
+  ippQueue: /ipp/print     # 仅 ipp 引擎需要
+  paperSize: A4
+  duplex: false
+  copies: 1
+  nup: 1
+  grayscale: false
+  landscape: false
+
+device:
+  id: printbox-001
+  model: ARM
+
+store:
+  path: /data/printbox.db
+
+upload:
+  dir: /data/uploads
+  codeTtl: 1440        # 取件码有效期（分钟）

@@ -1,0 +1,8 @@
+bin/
+data/
+*.db
+.git/
+.gitignore
+README.md
+config.yml
+config.example.yml

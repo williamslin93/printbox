@@ -1,0 +1,408 @@
+// Package router 注册 HTTP 路由。
+// 提供打印 / 取件 / 隔空打印 / 记账 / 设备 / 设置等接口。
+package router
+
+import (
+	"io"
+	"net/http"
+	"strconv"
+
+	"github.com/gin-gonic/gin"
+
+	"printbox/internal/config"
+	"printbox/internal/service"
+	"printbox/internal/web"
+)
+
+func New(cfg *config.Config, svc *service.Service) *gin.Engine {
+	gin.SetMode(gin.ReleaseMode)
+	r := gin.New()
+	r.Use(gin.Recovery())
+
+	// 设备记录 + 黑名单拦截
+	r.Use(func(c *gin.Context) {
+		ip := c.ClientIP()
+		svc.RecordDevice(ip)
+		if svc.IsBanned(ip) {
+			c.AbortWithStatusJSON(http.StatusForbidden, gin.H{"error": "设备已被禁止"})
+			return
+		}
+		c.Next()
+	})
+
+	// 管理接口鉴权：设置 OP_SERVER_TOKEN 后，保护管理页与 /api/* 写接口。
+	// 顾客扫码打印 / 隔空打印 / 官方打印协议路径保持公开（协议自带 secret_key 或无需鉴权）。
+	authz := func(c *gin.Context) {
+		if !svc.AuthRequest(c.GetHeader("X-Server-Token")) {
+			c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "未授权，请携带正确的 X-Server-Token"})
+			return
+		}
+		c.Next()
+	}
+	adminGroup := r.Group("")
+	adminGroup.Use(authz)
+	{
+		adminGroup.GET("/admin", func(c *gin.Context) {
+			c.Data(http.StatusOK, "text/html; charset=utf-8", mustAsset("admin.html"))
+		})
+		adminGroup.GET("/index", func(c *gin.Context) {
+			c.Redirect(http.StatusFound, "/admin")
+		})
+	}
+
+	// 静态文件服务（上传文件、收款码）
+	uploadDir := cfg.Upload.Dir
+	if uploadDir == "" {
+		uploadDir = "/data/uploads"
+	}
+	r.Static("/static", uploadDir)
+
+	// 顾客扫码打印页（H5）与隔空打印页
+	r.GET("/", func(c *gin.Context) {
+		c.Data(http.StatusOK, "text/html; charset=utf-8", mustAsset("customer.html"))
+	})
+	r.GET("/air/:code", func(c *gin.Context) {
+		c.Data(http.StatusOK, "text/html; charset=utf-8", mustAsset("air.html"))
+	})
+
+	// 顾客页公开接口：读取收款码与提示语（不含单价/支付模式等设置）
+	r.GET("/api/billing/public", func(c *gin.Context) {
+		bs, err := svc.PublicBilling()
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+			return
+		}
+		c.JSON(http.StatusOK, gin.H{"code": 0, "data": bs})
+	})
+
+	// 顾客页公开接口：用户凭取件码确认付款（半自动对账，输入实付金额）
+	r.POST("/api/pay/confirm", func(c *gin.Context) {
+		var req struct {
+			Code       string `json:"code"`
+			Method     string `json:"method"`
+			PaidAmount int    `json:"paid_amount"` // 实付金额（分）
+		}
+		if err := c.ShouldBindJSON(&req); err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "参数错误"})
+			return
+		}
+		match, err := svc.ConfirmPaymentByCode(req.Code, req.Method, req.PaidAmount)
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+			return
+		}
+		c.JSON(http.StatusOK, gin.H{"code": 0, "data": gin.H{"amount_match": match}})
+	})
+
+	// ---- 打印（官方接口）----
+	r.POST("/print", func(c *gin.Context) {
+		var req service.PrintRequest
+		if err := c.ShouldBindJSON(&req); err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "参数错误: " + err.Error()})
+			return
+		}
+		jobID, err := svc.Print(req)
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+			return
+		}
+		c.JSON(http.StatusOK, gin.H{"code": 0, "data": gin.H{"job_id": jobID}})
+	})
+
+	r.POST("/getPrinter", func(c *gin.Context) {
+		printers, err := svc.ListPrinters()
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+			return
+		}
+		c.JSON(http.StatusOK, gin.H{"code": 0, "data": printers})
+	})
+
+	// 自动发现局域网 IPP 打印机
+	r.GET("/api/discover", func(c *gin.Context) {
+		printers, err := svc.DiscoverPrinters()
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+			return
+		}
+		c.JSON(http.StatusOK, gin.H{"code": 0, "data": printers})
+	})
+
+	// ---- 上传 / 取件（官方接口）----
+	r.GET("/upload/:code", func(c *gin.Context) {
+		job, err := svc.GetByCode(c.Param("code"))
+		if err != nil || job == nil {
+			c.JSON(http.StatusNotFound, gin.H{"error": "取件码无效"})
+			return
+		}
+		c.File(job.FilePath)
+	})
+
+	r.POST("/upload/single", func(c *gin.Context) {
+		file, err := c.FormFile("file")
+		if err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "缺少文件字段: " + err.Error()})
+			return
+		}
+		f, err := file.Open()
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+			return
+		}
+		defer f.Close()
+		data, err := io.ReadAll(io.LimitReader(f, 100<<20))
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+			return
+		}
+		copies, _ := strconv.Atoi(c.PostForm("copies"))
+		job, err := svc.Upload(file.Filename, data, c.PostForm("paper_size"), copies)
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+			return
+		}
+		c.JSON(http.StatusOK, gin.H{"code": 0, "data": job})
+	})
+
+	r.POST("/upload/checkPin", func(c *gin.Context) {
+		var req struct {
+			Code string `json:"code"`
+		}
+		if err := c.ShouldBindJSON(&req); err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "参数错误"})
+			return
+		}
+		job, err := svc.GetByCode(req.Code)
+		if err != nil || job == nil {
+			c.JSON(http.StatusOK, gin.H{"code": 0, "data": gin.H{"valid": false}})
+			return
+		}
+		c.JSON(http.StatusOK, gin.H{"code": 0, "data": gin.H{"valid": true, "job": job}})
+	})
+
+	r.POST("/upload/convert", func(c *gin.Context) {
+		file, err := c.FormFile("file")
+		if err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "缺少文件字段"})
+			return
+		}
+		f, _ := file.Open()
+		defer f.Close()
+		data, _ := io.ReadAll(io.LimitReader(f, 100<<20))
+		pdfData, err := svc.ConvertToPDF(data)
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+			return
+		}
+		c.Data(http.StatusOK, "application/pdf", pdfData)
+	})
+
+	// 凭取件码取件打印
+	r.POST("/api/pickup", func(c *gin.Context) {
+		var req struct {
+			Code string `json:"code"`
+		}
+		if err := c.ShouldBindJSON(&req); err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "参数错误"})
+			return
+		}
+		if err := svc.PrintByCode(req.Code); err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+			return
+		}
+		c.JSON(http.StatusOK, gin.H{"code": 0, "data": "ok"})
+	})
+
+	// ---- 隔空打印（官方接口）----
+	r.POST("/air/index", func(c *gin.Context) {
+		var req struct {
+			Code string `json:"code"`
+		}
+		_ = c.ShouldBindJSON(&req)
+		sh, err := svc.GetShare(req.Code)
+		if err != nil {
+			c.JSON(http.StatusNotFound, gin.H{"error": err.Error()})
+			return
+		}
+		c.JSON(http.StatusOK, gin.H{"code": 0, "data": sh})
+	})
+
+	r.POST("/air/upload", func(c *gin.Context) {
+		code := c.PostForm("code")
+		password := c.PostForm("password")
+		file, err := c.FormFile("file")
+		if err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "缺少文件"})
+			return
+		}
+		f, _ := file.Open()
+		defer f.Close()
+		data, _ := io.ReadAll(io.LimitReader(f, 100<<20))
+		if err := svc.AirUpload(code, password, data, file.Filename); err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+			return
+		}
+		c.JSON(http.StatusOK, gin.H{"code": 0, "data": "ok"})
+	})
+
+	r.POST("/air/pin", func(c *gin.Context) {
+		var req struct {
+			Code     string `json:"code"`
+			Password string `json:"password"`
+		}
+		_ = c.ShouldBindJSON(&req)
+		sh, err := svc.GetShare(req.Code)
+		if err != nil || sh == nil {
+			c.JSON(http.StatusOK, gin.H{"code": 0, "data": gin.H{"valid": false}})
+			return
+		}
+		valid := sh.Password == "" || sh.Password == req.Password
+		c.JSON(http.StatusOK, gin.H{"code": 0, "data": gin.H{"valid": valid}})
+	})
+
+	// 隔空分享管理（管理接口，鉴权）
+	adminGroup.GET("/api/air/list", func(c *gin.Context) {
+		shares, err := svc.ListShares()
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+			return
+		}
+		c.JSON(http.StatusOK, gin.H{"code": 0, "data": shares})
+	})
+	adminGroup.POST("/api/air/create", func(c *gin.Context) {
+		var req struct {
+			Printer     string `json:"printer"`
+			Password    string `json:"password"`
+			MaxTimes    int    `json:"max_times"`
+			ExpireHours int    `json:"expire_hours"`
+		}
+		if err := c.ShouldBindJSON(&req); err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "参数错误"})
+			return
+		}
+		sh, err := svc.CreateShare(req.Printer, req.Password, req.MaxTimes, req.ExpireHours)
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+			return
+		}
+		c.JSON(http.StatusOK, gin.H{"code": 0, "data": sh})
+	})
+	adminGroup.POST("/api/air/delete", func(c *gin.Context) {
+		var req struct {
+			Code string `json:"code"`
+		}
+		_ = c.ShouldBindJSON(&req)
+		if err := svc.DeleteShare(req.Code); err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+			return
+		}
+		c.JSON(http.StatusOK, gin.H{"code": 0})
+	})
+
+	// 设备信息（我的账户，管理接口，鉴权）
+	adminGroup.GET("/api/device", func(c *gin.Context) {
+		c.JSON(http.StatusOK, gin.H{"code": 0, "data": gin.H{
+			"device_id": cfg.Device.ID,
+			"model":     cfg.Device.Model,
+			"port":      cfg.Server.Port,
+			"version":   "0.1.0",
+			"edition":   "Lite",
+		}})
+	})
+
+	// ---- 扩展：记账 / 设备 / 设置（管理接口，鉴权）----
+	adminGroup.GET("/api/summary", func(c *gin.Context) {
+		sm, err := svc.Summary()
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+			return
+		}
+		c.JSON(http.StatusOK, gin.H{"code": 0, "data": sm})
+	})
+
+	adminGroup.GET("/api/orders", func(c *gin.Context) {
+		orders, err := svc.ListOrders(c.Query("pay_status"))
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+			return
+		}
+		c.JSON(http.StatusOK, gin.H{"code": 0, "data": orders})
+	})
+
+	adminGroup.POST("/api/orders/:id/paid", func(c *gin.Context) {
+		_ = svc.MarkPaid(c.Param("id"), c.PostForm("method"))
+		c.JSON(http.StatusOK, gin.H{"code": 0})
+	})
+
+	adminGroup.POST("/api/orders/:id/confirm", func(c *gin.Context) {
+		_ = svc.ConfirmPayment(c.Param("id"), c.PostForm("method"))
+		c.JSON(http.StatusOK, gin.H{"code": 0})
+	})
+
+	adminGroup.GET("/api/devices", func(c *gin.Context) {
+		devs, _ := svc.ListDevices()
+		banned, _ := svc.ListBanned()
+		c.JSON(http.StatusOK, gin.H{"code": 0, "data": gin.H{"devices": devs, "banned": banned}})
+	})
+
+	adminGroup.POST("/api/devices/ban", func(c *gin.Context) {
+		_ = svc.BanDevice(c.PostForm("ip"))
+		c.JSON(http.StatusOK, gin.H{"code": 0})
+	})
+
+	adminGroup.POST("/api/devices/activate", func(c *gin.Context) {
+		_ = svc.ActivateDevice(c.PostForm("ip"))
+		c.JSON(http.StatusOK, gin.H{"code": 0})
+	})
+
+	adminGroup.GET("/api/billing", func(c *gin.Context) {
+		bs, err := svc.GetBillingSettings()
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+			return
+		}
+		c.JSON(http.StatusOK, gin.H{"code": 0, "data": bs})
+	})
+
+	adminGroup.POST("/api/billing", func(c *gin.Context) {
+		var bs service.BillingSettings
+		if err := c.ShouldBindJSON(&bs); err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+			return
+		}
+		if err := svc.SaveBillingSettings(&bs); err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+			return
+		}
+		c.JSON(http.StatusOK, gin.H{"code": 0})
+	})
+
+	// 收款码上传（管理接口，鉴权）
+	adminGroup.POST("/api/billing/qr", func(c *gin.Context) {
+		file, err := c.FormFile("file")
+		if err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "缺少文件"})
+			return
+		}
+		f, _ := file.Open()
+		defer f.Close()
+		data, _ := io.ReadAll(io.LimitReader(f, 20<<20))
+		path, err := svc.SaveImage(file.Filename, data)
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+			return
+		}
+		c.JSON(http.StatusOK, gin.H{"code": 0, "data": gin.H{"path": path}})
+	})
+
+	return r
+}
+
+// mustAsset 读取内嵌前端页面。
+func mustAsset(name string) []byte {
+	data, err := web.Asset(name)
+	if err != nil {
+		return []byte("页面缺失: " + name)
+	}
+	return data
+}

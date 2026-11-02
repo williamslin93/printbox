@@ -1,0 +1,23 @@
+services:
+  printbox:
+    build: .
+    image: printbox:latest
+    container_name: printbox
+    ports:
+      - "10081:10081"
+    volumes:
+      - ./data:/data
+    environment:
+      - TZ=Asia/Shanghai
+      # 打印引擎：auto(自动发现IPP打印机，默认) / raw(TCP9100) / ipp / cups(宿主CUPS) / file(调试)
+      - OP_PRINTER_ENGINE=auto
+      - OP_PRINTER_NAME=PrintBox
+      # 仅 raw/ipp 引擎需要（auto 模式留空即可，自动发现）
+      # - OP_PRINTER_RAW_HOST=192.168.1.100
+      # - OP_PRINTER_RAW_PORT=9100
+      # 外网接口鉴权 secret_key（留空则不校验，仅局域网）
+      # - OP_SERVER_TOKEN=your-secret-key
+      - OP_DEVICE_ID=printbox-001
+    restart: unless-stopped
+    # mDNS 多播发现需要 host 网络（或显式映射 5353/udp）
+    network_mode: host

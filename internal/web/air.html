@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>隔空打印</title>
+<style>
+:root{--pri:#2563eb;--pri2:#1e40af;--ok:#16a34a;--danger:#dc2626;--border:#e5e7eb;--text:#111827;--muted:#6b7280;--bg:#f5f6f8}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;background:var(--bg);color:var(--text);padding:16px;max-width:520px;margin:0 auto;padding-bottom:40px}
+header{text-align:center;padding:20px 0 8px}
+header .logo{font-size:22px;font-weight:700;color:var(--pri)}
+header .sub{color:var(--muted);font-size:13px;margin-top:4px}
+.card{background:#fff;border:1px solid var(--border);border-radius:14px;padding:18px;margin-bottom:14px}
+h2{font-size:16px;margin-bottom:12px}
+label{display:block;font-size:13px;color:var(--muted);margin:10px 0 4px}
+input[type=text]{width:100%;padding:12px;border:1px solid var(--border);border-radius:10px;font-size:16px}
+.filepick{display:block;border:2px dashed var(--pri);border-radius:12px;padding:26px;text-align:center;color:var(--pri);font-size:15px;cursor:pointer;background:#eff6ff}
+.filepick input{display:none}
+.fspec{font-size:13px;color:var(--muted);margin-top:8px;text-align:center}
+.bigbtn{display:block;width:100%;padding:15px;border:none;border-radius:12px;background:var(--pri);color:#fff;font-size:17px;font-weight:600;cursor:pointer;margin-top:16px}
+.bigbtn:active{background:var(--pri2)}
+.hidden{display:none}
+.okmsg{text-align:center;color:var(--ok);font-weight:600;font-size:16px;margin:8px 0}
+.err{color:var(--danger);font-size:14px;text-align:center;margin-top:8px}
+footer{text-align:center;color:var(--muted);font-size:12px;margin-top:20px}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">📶 隔空打印</div>
+  <div class="sub">选择文件，直接发送到打印机</div>
+</header>
+
+<!-- 口令 -->
+<div class="card" id="stepPin">
+  <h2>请输入访问口令</h2>
+  <input type="text" id="pin" placeholder="向打印机主人获取">
+  <button class="bigbtn" onclick="checkPin()">进入</button>
+  <div class="err" id="errPin"></div>
+</div>
+
+<!-- 上传 -->
+<div class="card hidden" id="stepUp">
+  <h2>选择文件</h2>
+  <label class="filepick">
+    📄 点这里选择文件
+    <input type="file" id="file" accept=".pdf,.png,.jpg,.jpeg,.gif" onchange="document.getElementById('fspec').textContent='已选择：'+this.files[0]?.name">
+  </label>
+  <div class="fspec" id="fspec">支持 PDF / 图片</div>
+  <button class="bigbtn" id="goBtn" onclick="airUpload()">立即打印</button>
+  <div class="err" id="errUp"></div>
+</div>
+
+<!-- 完成 -->
+<div class="card hidden" id="stepDone">
+  <div class="okmsg">✅ 已发送到打印机，请稍候出纸</div>
+  <button class="bigbtn" onclick="location.reload()">再打一份</button>
+</div>
+
+<footer>PrintBox 隔空打印</footer>
+
+<script>
+const code = location.pathname.split('/').pop();
+let needPin = false;
+
+async function init(){
+  try {
+    const r = await (await fetch('/air/index', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({code})})).json();
+    if (r.code !== 0) { document.getElementById('errPin').textContent = r.error || '分享不存在'; return; }
+    // 无口令直接显示上传
+    const sh = r.data;
+    if (!sh.password) { showUpload(); } else { needPin = true; }
+  } catch(e) { document.getElementById('errPin').textContent = '加载失败'; }
+}
+
+async function checkPin(){
+  const p = document.getElementById('pin').value;
+  const r = await (await fetch('/air/pin', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({code, password:p})})).json();
+  if (r.data?.valid) { showUpload(); }
+  else document.getElementById('errPin').textContent = '口令错误';
+}
+
+function showUpload(){
+  document.getElementById('stepPin').classList.add('hidden');
+  document.getElementById('stepUp').classList.remove('hidden');
+}
+
+async function airUpload(){
+  const f = document.getElementById('file').files[0];
+  if (!f) { document.getElementById('errUp').textContent = '请先选择文件'; return; }
+  const btn = document.getElementById('goBtn');
+  btn.disabled = true; btn.textContent = '发送中...';
+  const fd = new FormData();
+  fd.append('file', f);
+  fd.append('code', code);
+  fd.append('password', document.getElementById('pin').value || '');
+  try {
+    const r = await (await fetch('/air/upload', {method:'POST', body:fd})).json();
+    if (r.code !== 0) throw new Error(r.error || '发送失败');
+    document.getElementById('stepUp').classList.add('hidden');
+    document.getElementById('stepDone').classList.remove('hidden');
+  } catch(e) {
+    document.getElementById('errUp').textContent = e.message;
+  }
+  btn.disabled = false; btn.textContent = '立即打印';
+}
+
+init();
+</script>
+</body>
+</html>

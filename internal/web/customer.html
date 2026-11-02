@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>扫码打印</title>
+<style>
+:root{--pri:#2563eb;--pri2:#1e40af;--ok:#16a34a;--danger:#dc2626;--border:#e5e7eb;--text:#111827;--muted:#6b7280;--bg:#f5f6f8}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;background:var(--bg);color:var(--text);padding:16px;max-width:520px;margin:0 auto;padding-bottom:40px}
+header{text-align:center;padding:20px 0 8px}
+header .logo{font-size:22px;font-weight:700;color:var(--pri)}
+header .sub{color:var(--muted);font-size:13px;margin-top:4px}
+.steps{display:flex;justify-content:center;gap:6px;margin:14px 0 18px;font-size:12px;color:var(--muted)}
+.steps b{color:var(--pri)}
+.card{background:#fff;border:1px solid var(--border);border-radius:14px;padding:18px;margin-bottom:14px}
+h2{font-size:16px;margin-bottom:12px}
+label{display:block;font-size:13px;color:var(--muted);margin:10px 0 4px}
+select,input[type=number]{width:100%;padding:12px;border:1px solid var(--border);border-radius:10px;font-size:16px;background:#fff}
+.filepick{display:block;border:2px dashed var(--pri);border-radius:12px;padding:26px;text-align:center;color:var(--pri);font-size:15px;cursor:pointer;background:#eff6ff}
+.filepick input{display:none}
+.fspec{font-size:13px;color:var(--muted);margin-top:8px;text-align:center}
+.row2{display:flex;gap:10px}
+.row2>div{flex:1}
+.bigbtn{display:block;width:100%;padding:15px;border:none;border-radius:12px;background:var(--pri);color:#fff;font-size:17px;font-weight:600;cursor:pointer;margin-top:16px}
+.bigbtn:active{background:var(--pri2)}
+.bigbtn.ok{background:var(--ok)}
+.price{text-align:center;margin:14px 0 6px}
+.price .num{font-size:40px;font-weight:700;color:var(--danger)}
+.price .num small{font-size:16px}
+.qrbox{display:flex;gap:14px;justify-content:center;margin:12px 0}
+.qrbox .q{text-align:center}
+.qrbox img{width:130px;height:130px;object-fit:contain;border:1px solid var(--border);border-radius:10px;background:#fff}
+.qrbox .t{font-size:12px;color:var(--muted);margin-top:4px}
+.notice{font-size:13px;color:var(--muted);background:#fffbeb;border:1px solid #fde68a;border-radius:10px;padding:10px;margin:10px 0}
+.payrow{display:flex;gap:10px;margin-top:6px}
+.payrow input{flex:1}
+.code{font-size:46px;font-weight:800;letter-spacing:8px;text-align:center;color:var(--pri);margin:14px 0;font-variant-numeric:tabular-nums}
+.okmsg{text-align:center;color:var(--ok);font-weight:600;margin-top:6px}
+.hidden{display:none}
+.err{color:var(--danger);font-size:14px;text-align:center;margin-top:8px}
+footer{text-align:center;color:var(--muted);font-size:12px;margin-top:20px}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">🖨️ 扫码打印</div>
+  <div class="sub">手机上传 · 扫码付款 · 凭码取件</div>
+</header>
+
+<div class="steps"><b>① 选文件</b> → ② 扫码付款 → ③ 凭码取件</div>
+
+<!-- 步骤1：选择文件与参数 -->
+<div class="card" id="step1">
+  <h2>① 选择打印文件</h2>
+  <label class="filepick">
+    📄 点这里选择文件
+    <input type="file" id="file" accept=".pdf,.png,.jpg,.jpeg,.gif" onchange="pick(this)">
+  </label>
+  <div class="fspec" id="fspec">支持 PDF / 图片</div>
+
+  <div class="row2">
+    <div><label>纸张</label>
+      <select id="paper"><option value="A4">A4</option><option value="A5">A5</option><option value="A3">A3</option><option value="80mm">80mm 小票</option></select>
+    </div>
+    <div><label>份数</label>
+      <input type="number" id="copies" value="1" min="1" max="99">
+    </div>
+  </div>
+
+  <button class="bigbtn" id="upBtn" onclick="upload()">上传并计算价格</button>
+  <div class="err" id="err1"></div>
+</div>
+
+<!-- 步骤2：扫码付款 -->
+<div class="card hidden" id="step2">
+  <h2>② 扫码付款</h2>
+  <div class="price">应付 <span class="num" id="amount"></span></div>
+  <div class="notice" id="notice"></div>
+  <div class="qrbox">
+    <div class="q"><img id="qrW" alt=""><div class="t">微信</div></div>
+    <div class="q"><img id="qrA" alt=""><div class="t">支付宝</div></div>
+  </div>
+  <label>付款后输入实付金额（元）</label>
+  <div class="payrow">
+    <input type="number" id="paid" step="0.01" min="0" placeholder="如 0.20">
+    <button class="bigbtn ok" style="width:auto;padding:0 22px;margin:0" onclick="paidConfirm()">我已付款</button>
+  </div>
+  <div class="err" id="err2"></div>
+</div>
+
+<!-- 步骤3：取件码 -->
+<div class="card hidden" id="step3">
+  <h2>③ 凭码取件</h2>
+  <div class="okmsg">✅ 付款已记录</div>
+  <div class="code" id="code"></div>
+  <div class="notice" style="text-align:center">请凭此取件码到打印机处取件打印</div>
+  <button class="bigbtn" onclick="location.reload()">再打一份</button>
+</div>
+
+<footer>PrintBox 自助打印</footer>
+
+<script>
+let curCode = '', curAmount = 0;
+const fmtYuan = f => '¥' + (f/100).toFixed(2);
+
+function pick(inp){
+  const f = inp.files[0];
+  if (f) document.getElementById('fspec').textContent = '已选择：' + f.name;
+}
+
+async function upload(){
+  const f = document.getElementById('file').files[0];
+  if (!f) { document.getElementById('err1').textContent = '请先选择文件'; return; }
+  document.getElementById('err1').textContent = '';
+  const btn = document.getElementById('upBtn');
+  btn.disabled = true; btn.textContent = '上传中...';
+  const fd = new FormData();
+  fd.append('file', f);
+  fd.append('paper_size', document.getElementById('paper').value);
+  fd.append('copies', document.getElementById('copies').value);
+  try {
+    const r = await (await fetch('/upload/single', {method:'POST', body:fd})).json();
+    if (r.code !== 0) throw new Error(r.error || '上传失败');
+    const j = r.data;
+    curCode = j.code; curAmount = j.amount;
+    document.getElementById('amount').textContent = fmtYuan(j.amount);
+    // 载入收款码与说明
+    const bs = (await (await fetch('/api/billing/public')).json()).data || {};
+    document.getElementById('qrW').src = bs.wechat_qr || '';
+    document.getElementById('qrA').src = bs.alipay_qr || '';
+    document.getElementById('notice').textContent = bs.notice || '请扫码支付后，输入实付金额';
+    document.getElementById('paid').value = (j.amount/100).toFixed(2);
+    document.getElementById('step1').classList.add('hidden');
+    document.getElementById('step2').classList.remove('hidden');
+    window.scrollTo(0,0);
+  } catch(e) {
+    document.getElementById('err1').textContent = e.message;
+  }
+  btn.disabled = false; btn.textContent = '上传并计算价格';
+}
+
+async function paidConfirm(){
+  const amt = Math.round(parseFloat(document.getElementById('paid').value || '0') * 100);
+  if (!amt) { document.getElementById('err2').textContent = '请输入实付金额'; return; }
+  try {
+    const r = await (await fetch('/api/pay/confirm', {method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({code: curCode, method:'wechat', paid_amount: amt})})).json();
+    if (r.code !== 0) throw new Error(r.error || '提交失败');
+    document.getElementById('code').textContent = curCode;
+    document.getElementById('step2').classList.add('hidden');
+    document.getElementById('step3').classList.remove('hidden');
+    window.scrollTo(0,0);
+  } catch(e) {
+    document.getElementById('err2').textContent = e.message;
+  }
+}
+</script>
+</body>
+</html>

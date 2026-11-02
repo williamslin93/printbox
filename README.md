@@ -1,0 +1,186 @@
+# PrintBox
+
+面向 **ARM 边缘设备 + 轻量 Docker** 的自助打印服务，基于 Gin 提供标准打印路由，可在局域网、云端（外网）使用，支持取件码自助打印。
+
+- 镜像体积：**约 12MB**（scratch + 静态二进制）
+- 运行内存：< 50MB
+- 交叉编译：零 CGO，纯 Go SQLite（`modernc.org/sqlite`）
+
+---
+
+## 一、已实现功能
+
+| 模块 | 说明 | 对应接口 |
+|---|---|---|
+| **接口打印** | 静默批量打印，标准 JSON 协议 | `POST /print`、`POST /getPrinter` |
+| **本机打印** | 网页上传 PDF/图片直接打印，图片自动转 PDF | 管理面板 |
+| **打印机自动发现** | mDNS 自动发现局域网 IPP/AirPrint 打印机，无需手填 IP | `GET /api/discover` |
+| **上传取件** | 上传文件 → 生成 6 位取件码 → 凭码打印 | `POST /upload/single`、`POST /upload/checkPin`、`POST /api/pickup` |
+| **隔空打印** | 局域网 H5 分享（口令/限次/限时） | `POST /air/*` |
+| **打印日志** | 全部任务/订单记录 | `GET /api/orders` |
+| **记账对账** | 收款码 + 金额 + 实付金额确认 + 统计 + CSV 导出 | `GET /api/summary`、`/api/billing`、`POST /api/pay/confirm` |
+| **设备管理** | 局域网设备记录 / 禁止 / 激活 | `GET /api/devices` |
+| **图像转 PDF** | 纯 Go 手写 PDF，JPEG/PNG/GIF | `POST /upload/convert` |
+
+> 未实现（依赖 Windows / 第三方云）：虚拟打印机客户端、Office/WPS 原生转化、云外网接口、微信支付、小程序端。
+
+---
+
+## 二、快速开始
+
+### 方式 A：导入预构建镜像（最快，无需编译）
+
+已提供 arm64 镜像包 `printbox-0.1.0-arm64.tar`，直接导入：
+
+```bash
+# 1. 把 tar 包传到目标设备任意目录
+docker load -i printbox-0.1.0-arm64.tar
+
+# 2. 启动（auto 引擎自动发现打印机，无需填 IP）
+docker run -d --name printbox \
+  --network host \
+  -v /data/printbox-data:/data \
+  -e OP_PRINTER_ENGINE=auto \
+  -e OP_PRINTER_NAME=PrintBox \
+  --restart unless-stopped \
+  printbox:0.1.0
+
+# 3. 访问 http://设备IP:10081
+```
+
+### 方式 B：docker compose（本地构建）
+
+```bash
+# 1. 上传本项目到目标设备（如 /data/printbox）
+cd /data/printbox
+
+# 2. 编辑 docker-compose.yml，改打印机 IP
+#    OP_PRINTER_ENGINE=raw  （网络打印机走 TCP 9100）
+#    OP_PRINTER_RAW_HOST=你的打印机IP
+
+# 3. 启动
+docker compose up -d
+
+# 4. 访问管理面板
+#    http://设备IP:10081
+```
+
+### 方式 C：直接跑二进制
+
+```bash
+make build-arm64                 # 产出 bin/printbox-arm64
+./bin/printbox-arm64 -config config.yml
+```
+
+---
+
+## 三、打印后端（六种引擎）
+
+在 `docker-compose.yml` 的 `OP_PRINTER_ENGINE` 或 `config.yml` 的 `printer.engine` 切换：
+
+| 引擎 | 适用场景 | 说明 |
+|---|---|---|
+| `auto` | **自动发现（推荐）** | mDNS 自动发现局域网 IPP/AirPrint 打印机并自动连接，**无需填 IP** |
+| `ipp` | 已知 IP 的 IPP 打印机 | 手动指定 `rawHost`，走标准 IPP 协议 |
+| `raw` | 网络打印机（9100 端口） | TCP 9100 直发，热敏/标签/收据打印机常用 |
+| `cups` | USB 打印机 / 宿主有 CUPS | 需用 `Dockerfile.cups` 构建（含 cups-client） |
+| `file` | 调试 | 输出到 `/data/out`，验证链路用 |
+
+> **自动发现原理**：打印机开启 IPP/AirPrint 后会在局域网广播 `_ipp._tcp` 服务，程序通过 mDNS 监听自动获取 IP、端口、队列。多数现代网络打印机默认开启，AirPrint 兼容机一律支持。
+
+> **注意**：`auto` 模式需要 **host 网络**（mDNS 多播在 bridge 网络下受限）。docker-compose 已配置 `network_mode: host`。
+
+> USB 打印机建议先接入宿主 CUPS，再让容器走 `cups` 引擎连宿主 CUPS。
+
+---
+
+## 四、外网访问
+
+有公网 IP 或无公网 IP 均可，选一种即可：
+
+| 方式 | 前提 | 操作 |
+|---|---|---|
+| **DDNS + 端口转发（推荐）** | 有公网 IPv4 | 绑定域名，路由器把 `10081` 端口映射到设备 |
+| **内网穿透** | 无公网 IP | 用 frp / 各类穿透服务把 `10081` 透出 |
+| **反向代理** | 已有域名/网关 | 在 Nginx / Traefik 等反代 `10081` |
+
+外网暴露后，给 `server.token` 设置一个 `secret_key` 即可鉴权。
+
+---
+
+## 五、接口打印
+
+标准 JSON 协议，对接方只需改域名/端口：
+
+```bash
+# 获取打印机
+POST http://设备IP:10081/getPrinter
+{"secret_key": ""}
+
+# 发起打印
+POST http://设备IP:10081/print
+{
+  "secret_key": "",
+  "printer": "打印机名",
+  "paper_size": "A4",
+  "copies": 1,
+  "url": "https://example.com/file.pdf",   # url 或 base64 二选一
+  "base64": "..."
+}
+```
+
+响应：`{"code":0,"data":{"job_id":"..."}}`
+
+---
+
+## 六、记账与支付（商家收款码 + 半自动对账）
+
+采用**商家收款码 + 实付金额确认**的对账模式（无需支付网关资质）：
+
+1. 管理面板「系统设置」上传微信/支付宝收款码、设单价、选支付模式
+2. 用户上传文件 → 系统算价 → 显示收款码 + 应付金额
+3. 用户扫码支付后，在页面输入**实付金额**，点「我已付款」：
+   - 实付金额与订单一致 → 系统自动标记已支付
+   - 金额不符 → 记录待管理员核对
+4. 管理员在订单列表核对收款通知，点「确认到账」完成对账
+5. 「订单记账」看板实时统计今日/本月/累计收入，CSV 导出与微信/支付宝账单对账
+
+**支付模式**（`pay_mode`）：
+- `trust` 信任模式：用户付款即发码（无人值守）
+- `review` 审核模式：管理员确认到账后才发码（有人值守）
+
+> 若要**全自动确认到账**，需接入支付网关（微信支付 Native / 支付宝当面付），需企业资质 + 对公账户。签约后可在此代码上扩展「网关支付」引擎。
+
+---
+
+## 七、本地构建
+
+```bash
+# 交叉编译 arm64 二进制（12MB）
+make build-arm64
+
+# 构建 arm64 镜像
+docker buildx build --platform linux/arm64 -t printbox:0.1.0 --load .
+```
+
+---
+
+## 八、目录结构
+
+```
+printbox/
+├── cmd/server/main.go        # 入口
+├── internal/
+│   ├── config/               # 配置加载（YAML + 环境变量）
+│   ├── router/               # HTTP 路由（打印 + 扩展）
+│   ├── service/              # 业务逻辑（打印/取件/隔空/记账/设备）
+│   ├── printer/              # 打印引擎（file/raw/cups）
+│   ├── pdf/                  # 图片转 PDF（纯 Go）
+│   ├── store/                # SQLite 持久化（纯 Go 驱动）
+│   └── web/                  # 内嵌管理面板
+├── Dockerfile                # 默认镜像（scratch，约 12MB）
+├── Dockerfile.cups           # CUPS 变体（含 cups-client）
+├── docker-compose.yml
+├── config.example.yml
+└── Makefile
+```

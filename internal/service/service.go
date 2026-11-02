@@ -1,0 +1,137 @@
+// Package service 实现核心业务逻辑：打印、上传取件、隔空打印、设备管理、记账。
+package service
+
+import (
+	"crypto/rand"
+	"fmt"
+	"math/big"
+	"os"
+	"path/filepath"
+	"strconv"
+	"time"
+
+	"printbox/internal/config"
+	"printbox/internal/printer"
+	"printbox/internal/store"
+)
+
+type Service struct {
+	cfg    *config.Config
+	store  *store.Store
+	engine printer.Engine
+}
+
+func New(cfg *config.Config, st *store.Store, eng printer.Engine) *Service {
+	return &Service{cfg: cfg, store: st, engine: eng}
+}
+
+// auth 校验 secret_key（外网接口鉴权）。token 为空表示局域网模式，不校验。
+func (s *Service) auth(secretKey string) bool {
+	if s.cfg.Server.Token == "" {
+		return true
+	}
+	return secretKey == s.cfg.Server.Token
+}
+
+// AuthRequest 校验管理接口的访问令牌（X-Server-Token header）。
+// 未设置 token 时视为局域网模式，直接放行；设置后则必须匹配。
+func (s *Service) AuthRequest(token string) bool {
+	if s.cfg.Server.Token == "" {
+		return true
+	}
+	return token == s.cfg.Server.Token
+}
+
+// genNumeric 生成 n 位数字码（取件码/分享码）。
+func genNumeric(n int) string {
+	max := big.NewInt(1)
+	for i := 0; i < n; i++ {
+		max.Mul(max, big.NewInt(10))
+	}
+	v, err := rand.Int(rand.Reader, max)
+	if err != nil {
+		v = big.NewInt(time.Now().UnixNano() % max.Int64())
+	}
+	return fmt.Sprintf("%0*d", n, v.Int64())
+}
+
+// uploadDir 返回上传文件根目录。
+func (s *Service) uploadDir() string {
+	dir := s.cfg.Upload.Dir
+	if dir == "" {
+		dir = "/data/uploads"
+	}
+	return dir
+}
+
+// saveUpload 保存上传文件，返回落盘路径。
+func (s *Service) saveUpload(filename string, data []byte) (string, error) {
+	dir := s.uploadDir()
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return "", err
+	}
+	name := fmt.Sprintf("%d_%s", time.Now().UnixNano(), filepath.Base(filename))
+	path := filepath.Join(dir, name)
+	if err := os.WriteFile(path, data, 0o644); err != nil {
+		return "", err
+	}
+	return path, nil
+}
+
+// SaveImage 保存收款码等图片，返回可经 /static 访问的相对路径。
+func (s *Service) SaveImage(filename string, data []byte) (string, error) {
+	dir := filepath.Join(s.uploadDir(), "qr")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return "", err
+	}
+	name := fmt.Sprintf("qr_%d_%s", time.Now().UnixNano(), filepath.Base(filename))
+	if err := os.WriteFile(filepath.Join(dir, name), data, 0o644); err != nil {
+		return "", err
+	}
+	return "/static/qr/" + name, nil
+}
+
+// isImage 通过魔数判断文件是否为图片（JPEG/PNG/GIF）。
+func isImage(data []byte) bool {
+	if len(data) < 4 {
+		return false
+	}
+	if data[0] == 0xFF && data[1] == 0xD8 {
+		return true // JPEG
+	}
+	if data[0] == 0x89 && data[1] == 'P' && data[2] == 'N' && data[3] == 'G' {
+		return true // PNG
+	}
+	if data[0] == 'G' && data[1] == 'I' && data[2] == 'F' {
+		return true // GIF
+	}
+	return false
+}
+
+// priceFor 计价（单位：分）＝单价 × 份数。默认 20 分/页，可在系统设置 unit_price 覆盖。
+func (s *Service) priceFor(copies int) int {
+	if copies <= 0 {
+		copies = 1
+	}
+	return s.unitPrice() * copies
+}
+
+// unitPrice 单价（分/页）。
+func (s *Service) unitPrice() int {
+	unit := 20
+	if v, err := s.store.GetSetting("unit_price"); err == nil && v != "" {
+		if n, err := strconv.Atoi(v); err == nil && n > 0 {
+			unit = n
+		}
+	}
+	return unit
+}
+
+// payMode 返回当前支付模式：trust（信任，付款即发码）或 review（审核，确认后发码）。
+func (s *Service) payMode() string {
+	mode, _ := s.store.GetSetting("pay_mode")
+	if mode == "" {
+		return "trust"
+	}
+	return mode
+}

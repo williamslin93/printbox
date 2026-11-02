@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PrintBox · 管理后台</title>
+<style>
+:root{--pri:#2563eb;--pri2:#1e40af;--ok:#16a34a;--warn:#d97706;--danger:#dc2626;--border:#e5e7eb;--text:#111827;--muted:#6b7280;--bg:#f5f6f8;--side:#1e293b}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;background:var(--bg);color:var(--text);font-size:14px;display:flex;min-height:100vh}
+/* 侧边栏 */
+aside{width:190px;background:var(--side);color:#cbd5e1;flex-shrink:0;position:sticky;top:0;height:100vh;overflow-y:auto}
+aside .brand{display:flex;align-items:center;gap:8px;padding:18px 16px;font-size:16px;font-weight:700;color:#fff;border-bottom:1px solid #334155}
+aside .brand small{display:block;font-size:11px;font-weight:400;color:#94a3b8}
+nav a{display:flex;align-items:center;gap:10px;padding:12px 18px;color:#cbd5e1;text-decoration:none;font-size:14px;border-left:3px solid transparent;cursor:pointer}
+nav a:hover{background:#334155;color:#fff}
+nav a.on{background:#334155;color:#fff;border-left-color:var(--pri)}
+nav .group{padding:12px 18px 4px;font-size:11px;color:#64748b}
+/* 主区 */
+main{flex:1;padding:20px;min-width:0}
+.pagehead{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px}
+.pagehead h1{font-size:19px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:16px}
+.card{background:#fff;border:1px solid var(--border);border-radius:12px;padding:14px}
+.card .label{color:var(--muted);font-size:12px}
+.card .value{font-size:24px;font-weight:700;margin-top:4px}
+.panel{background:#fff;border:1px solid var(--border);border-radius:12px;padding:16px;margin-bottom:16px}
+.panel h2{font-size:15px;margin-bottom:12px;padding-bottom:8px;border-bottom:1px solid var(--border)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.row label{font-size:13px;color:var(--muted)}
+input[type=text],input[type=number],select{padding:8px 10px;border:1px solid var(--border);border-radius:8px;font-size:14px}
+button{background:var(--pri);color:#fff;border:none;border-radius:8px;padding:8px 14px;font-size:14px;cursor:pointer;white-space:nowrap}
+button:hover{opacity:.9}
+button.ghost{background:#fff;color:var(--pri);border:1px solid var(--pri)}
+button.ok{background:var(--ok)}button.warn{background:var(--warn)}button.danger{background:var(--danger)}
+.hint{font-size:12px;color:var(--muted);margin-top:8px}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{padding:8px 6px;text-align:left;border-bottom:1px solid var(--border)}
+th{color:var(--muted);font-weight:500;white-space:nowrap}
+.tag{display:inline-block;padding:2px 8px;border-radius:10px;font-size:12px}
+.tag.unpaid{background:#fef3c7;color:#92400e}
+.tag.paid{background:#dbeafe;color:#1e40af}
+.tag.confirmed{background:#dcfce7;color:#166534}
+.tag.printed{background:#e5e7eb;color:#374151}
+pre{background:#0f172a;color:#e2e8f0;padding:14px;border-radius:10px;overflow-x:auto;font-size:12.5px;line-height:1.7}
+.mt{margin-top:12px}
+.hidden{display:none}
+.view{display:none}.view.on{display:block}
+@media(max-width:760px){
+  body{flex-direction:column}
+  aside{width:100%;height:auto;position:static}
+  nav{display:flex;flex-wrap:wrap}
+  nav a{border-left:none;padding:9px 12px;font-size:13px}
+  nav .group{display:none}
+}
+</style>
+</head>
+<body>
+<aside>
+  <div class="brand">🖨️ PrintBox <small>管理后台</small></div>
+  <nav id="nav">
+    <div class="group">打印服务</div>
+    <a data-v="home" class="on">🏠 系统首页</a>
+    <a data-v="air">📶 隔空打印</a>
+    <a data-v="tpl">🧩 模板打印</a>
+    <a data-v="api">🔗 接口打印</a>
+    <a data-v="local">🖨️ 本机打印</a>
+    <div class="group">管理</div>
+    <a data-v="logs">📄 打印日志</a>
+    <a data-v="devices">🌐 网络设备</a>
+    <a data-v="settings">⚙️ 系统设置</a>
+    <a data-v="account">👤 我的账户</a>
+  </nav>
+</aside>
+
+<main>
+<!-- 系统首页 -->
+<div class="view on" id="v-home">
+  <div class="pagehead"><h1>系统首页</h1><button class="ghost" onclick="loadHome()">刷新</button></div>
+  <div class="cards">
+    <div class="card"><div class="label">今日收入</div><div class="value" id="h-ti">¥0.00</div></div>
+    <div class="card"><div class="label">本月收入</div><div class="value" id="h-mi">¥0.00</div></div>
+    <div class="card"><div class="label">累计收入</div><div class="value" id="h-gi">¥0.00</div></div>
+    <div class="card"><div class="label">今日订单</div><div class="value" id="h-to">0</div></div>
+    <div class="card"><div class="label">待对账</div><div class="value" id="h-pv">0</div></div>
+  </div>
+  <div class="panel"><h2>最近订单</h2><div style="overflow-x:auto"><table><thead><tr><th>取件码</th><th>文件</th><th>金额</th><th>实付</th><th>支付</th><th>状态</th><th>时间</th></tr></thead><tbody id="h-orders"></tbody></table></div></div>
+  <div class="panel"><h2>顾客自助打印入口</h2>
+    <div class="row"><input type="text" id="h-url" style="flex:1" readonly><button class="ghost" onclick="copyUrl()">复制链接</button></div>
+    <div class="hint">把这个链接做成二维码贴在打印机旁，顾客手机扫码即可自助打印，无需开电脑。</div>
+  </div>
+</div>
+
+<!-- 隔空打印 -->
+<div class="view" id="v-air">
+  <div class="pagehead"><h1>隔空打印</h1></div>
+  <div class="panel"><h2>创建分享</h2>
+    <div class="row">
+      <label>口令</label><input type="text" id="a-pass" placeholder="可空" style="width:100px">
+      <label>限次</label><input type="number" id="a-max" value="50" style="width:70px">
+      <label>限时(小时)</label><input type="number" id="a-exp" value="24" style="width:70px">
+      <button onclick="createShare()">创建分享</button>
+    </div>
+    <div class="hint">创建后顾客打开分享链接即可直接向指定打印机发送文件。</div>
+  </div>
+  <div class="panel"><h2>分享列表</h2>
+    <div style="overflow-x:auto"><table><thead><tr><th>分享码</th><th>链接</th><th>口令</th><th>已用/限次</th><th>过期时间</th><th>操作</th></tr></thead><tbody id="a-list"></tbody></table></div>
+  </div>
+</div>
+
+<!-- 模板打印 -->
+<div class="view" id="v-tpl">
+  <div class="pagehead"><h1>模板打印</h1></div>
+  <div class="panel">
+    <h2>说明</h2>
+    <p>模板打印用于卡证、面单、小票、合格证等批量打印场景。Lite 版已预留 <code>/print</code> 接口的 <code>template</code> 参数（与官方协议一致）：</p>
+    <pre>{
+  "secret_key": "",
+  "printer": "打印机名",
+  "template": { "code": "模板编码", "data": [ {...}, {...} ] }
+}</pre>
+    <p class="hint">拖拽式模板设计器正在开发中，当前版本可通过接口传 data 数组批量渲染。需要设计器请反馈优先实现。</p>
+  </div>
+</div>
+
+<!-- 接口打印 -->
+<div class="view" id="v-api">
+  <div class="pagehead"><h1>接口打印</h1></div>
+  <div class="panel"><h2>发起打印（与官方协议一致）</h2>
+<pre>POST http://本机IP:10081/print
+{
+  "secret_key": "",          // 外网必填，在【系统设置→token】配置
+  "printer": "",             // 打印机名，空=默认
+  "paper_size": "A4",
+  "copies": 1,
+  "url": "https://.../file.pdf",   // url 或 base64 二选一
+  "base64": ""
+}
+
+POST http://本机IP:10081/getPrinter   → 获取打印机列表</pre>
+  </div>
+  <div class="panel"><h2>调用示例</h2>
+<pre>curl -X POST http://192.168.x.x:10081/print \
+  -H "Content-Type: application/json" \
+  -d '{"base64":"JVBERi0...","copies":1}'</pre>
+    <div class="hint">Word/Excel 等文档请先转 PDF（Lite 版暂只支持 PDF 与图片）。</div>
+  </div>
+</div>
+
+<!-- 本机打印 -->
+<div class="view" id="v-local">
+  <div class="pagehead"><h1>本机打印</h1></div>
+  <div class="panel">
+    <input type="file" id="l-file" accept=".pdf,.png,.jpg,.jpeg,.gif">
+    <div class="row mt">
+      <label>纸张</label>
+      <select id="l-paper"><option>A4</option><option>A5</option><option>A3</option><option>80mm</option></select>
+      <label>份数</label><input type="number" id="l-copies" value="1" style="width:70px" min="1">
+      <label><input type="checkbox" id="l-gray"> 灰度</label>
+      <button onclick="localPrint()">直接打印</button>
+    </div>
+    <div class="hint">图片自动转 PDF；不出纸请检查「系统设置」里的打印引擎。</div>
+  </div>
+  <div class="panel"><h2>打印机</h2>
+    <div class="row"><button class="ghost" onclick="discover()">🔍 扫描局域网打印机</button><span id="l-disc" class="hint"></span></div>
+    <div id="l-printers" class="mt"></div>
+  </div>
+</div>
+
+<!-- 打印日志 -->
+<div class="view" id="v-logs">
+  <div class="pagehead"><h1>打印日志 / 记账</h1>
+    <div class="row">
+      <select id="o-filter" onchange="loadOrders()">
+        <option value="">全部</option><option value="unpaid">待支付</option><option value="paid">待对账</option><option value="confirmed">已确认</option>
+      </select>
+      <button class="ghost" onclick="exportCSV()">导出 CSV</button>
+    </div>
+  </div>
+  <div class="panel"><div style="overflow-x:auto"><table><thead><tr><th>取件码</th><th>文件</th><th>纸张</th><th>份数</th><th>金额</th><th>实付</th><th>支付</th><th>状态</th><th>时间</th><th>操作</th></tr></thead><tbody id="o-list"></tbody></table></div></div>
+</div>
+
+<!-- 网络设备 -->
+<div class="view" id="v-devices">
+  <div class="pagehead"><h1>网络设备</h1></div>
+  <div class="panel"><h2>已接入设备</h2>
+    <div style="overflow-x:auto"><table><thead><tr><th>IP</th><th>状态</th><th>操作</th></tr></thead><tbody id="d-list"></tbody></table></div>
+  </div>
+</div>
+
+<!-- 系统设置 -->
+<div class="view" id="v-settings">
+  <div class="pagehead"><h1>系统设置</h1></div>
+  <div class="panel"><h2>收款与计价</h2>
+    <div class="row"><label>支付模式</label>
+      <select id="s-mode"><option value="trust">信任模式（付款即发码）</option><option value="review">审核模式（确认后发码）</option></select>
+      <label>单价(分/页)</label><input type="number" id="s-price" min="1" style="width:90px">
+    </div>
+    <div class="row mt"><label>付款说明</label><input type="text" id="s-notice" style="flex:1" placeholder="显示在顾客付款页"></div>
+    <div class="row mt">
+      <label>微信收款码</label><input type="file" id="s-wqr" accept="image/*" onchange="uploadQR('wechat')">
+      <img id="s-wimg" class="hidden" style="width:56px;height:56px;object-fit:contain;border:1px solid var(--border);border-radius:6px">
+      <label>支付宝收款码</label><input type="file" id="s-aqr" accept="image/*" onchange="uploadQR('alipay')">
+      <img id="s-aimg" class="hidden" style="width:56px;height:56px;object-fit:contain;border:1px solid var(--border);border-radius:6px">
+    </div>
+    <button class="mt" onclick="saveBilling()">保存设置</button>
+  </div>
+  <div class="panel"><h2>外网鉴权</h2>
+    <div class="row"><label>secret_key</label><input type="text" id="s-token" style="flex:1" placeholder="留空=仅局域网"><span class="hint">修改需重启容器（环境变量 OP_SERVER_TOKEN）</span></div>
+  </div>
+</div>
+
+<!-- 我的账户 -->
+<div class="view" id="v-account">
+  <div class="pagehead"><h1>我的账户</h1></div>
+  <div class="panel"><h2>设备信息</h2><div id="acc-info"></div></div>
+</div>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+const fmt = n => '¥' + ((n||0)/100).toFixed(2);
+const ts = t => { const d=new Date(t*1000); return (d.getMonth()+1)+'-'+d.getDate()+' '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'); };
+async function api(u,o){ return (await fetch(u,o)).json(); }
+
+/* 导航 */
+document.querySelectorAll('#nav a').forEach(a => a.onclick = () => {
+  document.querySelectorAll('#nav a').forEach(x=>x.classList.remove('on'));
+  document.querySelectorAll('.view').forEach(x=>x.classList.remove('on'));
+  a.classList.add('on'); $('v-'+a.dataset.v).classList.add('on');
+  ({home:loadHome, air:loadShares, logs:loadOrders, devices:loadDevices, settings:loadBilling, account:loadAccount})[a.dataset.v]?.();
+});
+
+/* 首页 */
+async function loadHome(){
+  const d = (await api('/api/summary')).data||{};
+  $('h-ti').textContent=fmt(d.today_income); $('h-mi').textContent=fmt(d.month_income);
+  $('h-gi').textContent=fmt(d.total_income); $('h-to').textContent=d.today_orders||0; $('h-pv').textContent=d.pending_verify||0;
+  const list=(await api('/api/orders')).data||[];
+  $('h-orders').innerHTML=list.slice(0,8).map(o=>`<tr><td>${o.code||'-'}</td><td>${o.filename||''}</td><td>${fmt(o.amount)}</td><td>${o.paid_amount>0?fmt(o.paid_amount):'-'}</td><td><span class="tag ${o.pay_status}">${{unpaid:'待支付',paid:'待对账',confirmed:'已确认'}[o.pay_status]}</span></td><td><span class="tag printed">${o.status}</span></td><td>${ts(o.created_at)}</td></tr>`).join('');
+  $('h-url').value = location.origin + '/';
+}
+function copyUrl(){ $('h-url').select(); document.execCommand('copy'); alert('已复制，可生成二维码贴在打印机旁'); }
+
+/* 隔空打印 */
+async function loadShares(){
+  const list=(await api('/api/air/list')).data||[];
+  $('a-list').innerHTML=list.map(s=>`<tr><td><b>${s.code}</b></td><td style="max-width:220px;word-break:break-all">${location.origin}/air/${s.code}</td><td>${s.password||'-'}</td><td>${s.used_times}/${s.max_times}</td><td>${s.expire_at>0?ts(s.expire_at):'-'}</td><td><button class="danger" onclick="delShare('${s.code}')">删除</button></td></tr>`).join('')||'<tr><td colspan=6 class="hint">暂无分享</td></tr>';
+}
+async function createShare(){
+  await api('/api/air/create',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password:$('a-pass').value,max_times:+$('a-max').value,expire_hours:+$('a-exp').value})});
+  loadShares();
+}
+async function delShare(c){ if(!confirm('删除分享 '+c+'？'))return; await api('/api/air/delete',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code:c})}); loadShares(); }
+
+/* 本机打印 */
+async function discover(){
+  $('l-disc').textContent='扫描中...';
+  const r=await api('/api/discover');
+  const list=r.data||[];
+  $('l-disc').textContent=list.length?('发现 '+list.length+' 台'):'未发现';
+  $('l-printers').innerHTML=list.map(p=>`<div class="hint">• ${p.name} — ${p.ip}:${p.port} ${p.model||''}</div>`).join('');
+}
+async function localPrint(){
+  const f=$('l-file').files[0]; if(!f)return alert('请选择文件');
+  const b64=btoa(String.fromCharCode(...new Uint8Array(await f.arrayBuffer())));
+  const r=await api('/print',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({base64:b64,paper_size:$('l-paper').value,copies:+$('l-copies').value,grayscale:$('l-gray').checked})});
+  r.code===0?alert('已发送打印'):alert('失败: '+(r.error||''));
+}
+
+/* 日志 */
+async function loadOrders(){
+  const list=(await api('/api/orders?pay_status='+encodeURIComponent($('o-filter').value))).data||[];
+  $('o-list').innerHTML=list.map(o=>{
+    let ops=o.pay_status==='unpaid'?`<button class="ghost" onclick="op('${o.id}','paid')">标记已付</button>`:o.pay_status==='paid'?`<button class="ok" onclick="op('${o.id}','confirm')">确认到账</button>`:'';
+    return `<tr><td>${o.code||'-'}</td><td>${o.filename||''}</td><td>${o.paper_size||''}</td><td>${o.copies}</td><td>${fmt(o.amount)}</td><td>${o.paid_amount>0?fmt(o.paid_amount):'-'}</td><td><span class="tag ${o.pay_status}">${{unpaid:'待支付',paid:'待对账',confirmed:'已确认'}[o.pay_status]}</span></td><td><span class="tag printed">${o.status}</span></td><td>${ts(o.created_at)}</td><td>${ops}</td></tr>`;
+  }).join('');
+}
+async function op(id,act){ await api('/api/orders/'+id+'/'+act,{method:'POST',body:'method=wechat'}); loadOrders(); }
+async function exportCSV(){
+  const list=(await api('/api/orders')).data||[];
+  let csv='取件码,文件名,纸张,份数,金额(元),实付(元),支付状态,打印状态,时间\n';
+  list.forEach(o=>csv+=[o.code||'','"'+(o.filename||'')+'"',o.paper_size||'',o.copies,(o.amount/100).toFixed(2),(o.paid_amount>0?(o.paid_amount/100).toFixed(2):''),o.pay_status,o.status,ts(o.created_at)].join(',')+'\n');
+  const a=document.createElement('a');a.href='data:text/csv;charset=utf-8,\ufeff'+encodeURIComponent(csv);a.download='orders.csv';a.click();
+}
+
+/* 设备 */
+async function loadDevices(){
+  const d=(await api('/api/devices')).data||{};
+  const banned=d.banned||[];
+  $('d-list').innerHTML=(d.devices||[]).map(ip=>{
+    const b=banned.includes(ip);
+    return `<tr><td>${ip}</td><td><span class="tag ${b?'unpaid':'confirmed'}">${b?'已禁止':'正常'}</span></td><td>${b?`<button class="ok" onclick="dev('${ip}','activate')">激活</button>`:`<button class="danger" onclick="dev('${ip}','ban')">禁止</button>`}</td></tr>`;
+  }).join('')||'<tr><td colspan=3 class="hint">暂无设备记录</td></tr>';
+}
+async function dev(ip,act){ await api('/api/devices/'+act,{method:'POST',body:'ip='+encodeURIComponent(ip)}); loadDevices(); }
+
+/* 设置 */
+async function loadBilling(){
+  const b=(await api('/api/billing')).data||{};
+  $('s-mode').value=b.pay_mode||'trust'; $('s-price').value=b.unit_price||20; $('s-notice').value=b.notice||'';
+  if(b.wechat_qr){$('s-wimg').src=b.wechat_qr;$('s-wimg').classList.remove('hidden')}
+  if(b.alipay_qr){$('s-aimg').src=b.alipay_qr;$('s-aimg').classList.remove('hidden')}
+}
+async function uploadQR(t){
+  const f=$('s-'+t[0]+'qr').files[0]; if(!f)return;
+  const fd=new FormData(); fd.append('file',f);
+  const path=(await api('/api/billing/qr',{method:'POST',body:fd})).data?.path;
+  if(path){const bs=(await api('/api/billing')).data||{};bs[t+'_qr']=path;
+    await api('/api/billing',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(bs)});
+    const img=$('s-'+t[0]+'img');img.src=path;img.classList.remove('hidden');}
+}
+async function saveBilling(){
+  const bs=(await api('/api/billing')).data||{};
+  bs.pay_mode=$('s-mode').value;bs.unit_price=+$('s-price').value||20;bs.notice=$('s-notice').value;
+  await api('/api/billing',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(bs)});
+  alert('已保存');
+}
+
+/* 账户 */
+async function loadAccount(){
+  const d=(await api('/api/device')).data||{};
+  $('acc-info').innerHTML=`<table><tr><th>设备ID</th><td>${d.device_id}</td></tr><tr><th>型号</th><td>${d.model}</td></tr><tr><th>版本</th><td>${d.edition} v${d.version}</td></tr><tr><th>端口</th><td>${d.port}</td></tr></table>`;
+}
+
+loadHome();
+</script>
+</body>
+</html>
