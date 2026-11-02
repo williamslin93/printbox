@@ -19,6 +19,8 @@ RUN GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -ldflags="-s -w -X prin
 
 # 运行阶段：基于 alpine，安装 LibreOffice（headless 转换用）
 FROM alpine:3.19
+# 用阿里云镜像源加速（国内网络下载 apk 更稳定）
+RUN sed -i 's#https\?://dl-cdn.alpinelinux.org#https://mirrors.aliyun.com#g' /etc/apk/repositories
 # CA 证书（下载 https 打印文件）+ 时区 + LibreOffice + 中文字体
 RUN apk add --no-cache ca-certificates tzdata libreoffice font-noto-cjk fontconfig ttf-freefont
 COPY --from=builder /printbox /printbox
