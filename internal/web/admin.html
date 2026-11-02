@@ -4,6 +4,17 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>PrintBox · 管理后台</title>
+<script type="module">
+  // AI 抠图换背景（复刻原版 @imgly/background-removal / ISNet 人像分割）
+  // 库与模型按需懒加载，仅在用户点击"AI 换背景"时引入，不拖慢页面首屏
+  window.__ipBgRemoval = null; // 懒加载的 removeBackground 函数
+  window.__ipLoadBgRemoval = async function(){
+    if (window.__ipBgRemoval) return window.__ipBgRemoval;
+    const mod = await import('https://cdn.jsdelivr.net/npm/@imgly/background-removal@1.7.0/+esm');
+    window.__ipBgRemoval = mod.removeBackground;
+    return window.__ipBgRemoval;
+  };
+</script>
 <style>
 :root{--pri:#2563eb;--pri2:#1e40af;--ok:#16a34a;--warn:#d97706;--danger:#dc2626;--border:#e5e7eb;--text:#111827;--muted:#6b7280;--bg:#f5f6f8;--side:#1e293b}
 *{box-sizing:border-box;margin:0;padding:0}
@@ -103,6 +114,18 @@ body.side-hidden .side-fab{display:block}
 .ip-upload-btn{padding:5px 12px;font-size:12px;border:none;border-radius:6px;background:#fff;color:var(--text);cursor:pointer;font-weight:600}
 .ip-upload-btn.danger{background:#ef4444;color:#fff}
 .ip-upload-btn:hover{opacity:.9}
+.ip-aibg-btn{width:100%;margin-top:2px;padding:8px 12px;font-size:13px;background:linear-gradient(135deg,#2563eb,#7c3aed);border:none;border-radius:8px;color:#fff;cursor:pointer;font-weight:600;transition:.15s}
+.ip-aibg-btn:hover{opacity:.92}
+.ip-aibg-btn:disabled{background:#cbd5e1;color:#fff;cursor:not-allowed}
+.ip-aibg-progress{margin-top:8px}
+.ip-aibg-bar{height:6px;background:#e5e7eb;border-radius:3px;overflow:hidden}
+.ip-aibg-bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#2563eb,#7c3aed);border-radius:3px;transition:width .2s}
+.ip-aibg-text{display:block;margin-top:4px;font-size:11px;color:var(--muted);text-align:center}
+/* 轻量 toast 提示 */
+.ip-toast{position:fixed;top:20px;left:50%;transform:translateX(-50%);z-index:300;padding:10px 18px;border-radius:8px;font-size:14px;color:#fff;box-shadow:0 6px 20px rgba(0,0,0,.2);pointer-events:none;transition:opacity .3s,transform .3s;opacity:0}
+.ip-toast.show{opacity:1}
+.ip-toast.success{background:var(--ok)}
+.ip-toast.error{background:var(--danger)}
 /* 裁剪弹窗 */
 .ip-crop-modal{position:fixed;inset:0;z-index:300;display:flex;align-items:center;justify-content:center}
 .ip-crop-mask{position:absolute;inset:0;background:rgba(0,0,0,.5)}
@@ -429,6 +452,12 @@ button.btn-disabled{background:#e5e7eb !important;color:#9ca3af !important;borde
 
         <div class="frow" style="margin-top:14px"><label>照片背景</label>
           <select id="ip-photobg" onchange="ipBgChange()"></select>
+        </div>
+        <div class="frow" style="margin-top:8px"><label>一键换背景</label></div>
+        <button type="button" class="ip-aibg-btn" id="ip-aibg-btn" onclick="ipAiBg()">🤖 AI 智能抠图换背景</button>
+        <div class="ip-aibg-progress" id="ip-aibg-progress" style="display:none">
+          <div class="ip-aibg-bar"><i id="ip-aibg-fill"></i></div>
+          <span class="ip-aibg-text" id="ip-aibg-text">处理中…</span>
         </div>
         <div class="frow"><label>照片缩放</label><span id="ip-pz-label" style="font-size:12px;color:var(--muted)">100%</span></div>
         <div style="margin-bottom:6px"><input type="range" id="ip-pzoom" min="20" max="300" value="100" style="width:100%" oninput="ipSlider()"></div>
@@ -1148,7 +1177,7 @@ const IP_BGCOLORS = [
   {name:'浅粉', v:'#F8D7DA', desc:'儿童、艺术照'},
   {name:'浅黄', v:'#FFF8DC', desc:'暖色写真'},
 ];
-const ip = {img:null, rotImg:null, rot:false, land:false, zoomView:0.6, panX:80, panY:40, drag:false, sx:0, sy:0, unit:'cm'};
+const ip = {img:null, rotImg:null, originalImg:null, rot:false, land:false, zoomView:0.6, panX:80, panY:40, drag:false, sx:0, sy:0, unit:'cm', cutout:null, cutoutFor:null};
 // 裁剪状态
 const ipCrop = {src:null, img:null, zoom:1, offx:0, offy:0};
 
@@ -1184,6 +1213,125 @@ function ipSpecChange(){
   ipRelayout();
 }
 function ipBgChange(){ ipRender(); }
+
+// 轻量 toast 提示（非阻塞，用于换背景进度反馈）
+let ipToastTimer=null;
+function toast(msg,type){
+  type=type||'success';
+  let el=document.querySelector('.ip-toast');
+  if(!el){ el=document.createElement('div'); el.className='ip-toast'; document.body.appendChild(el); }
+  el.textContent=msg; el.className='ip-toast '+type+' show';
+  clearTimeout(ipToastTimer);
+  ipToastTimer=setTimeout(()=>{ el.classList.remove('show'); }, 2200);
+}
+
+// ---- AI 智能抠图换背景（复刻原版 @imgly/background-removal / ISNet）----
+// 原版流程：dataURL → File → removeBackground(model:"isnet_fp16") → 透明PNG → 合成背景色 → blobURL
+function ipFileToDataURL(file){ return new Promise((res,rej)=>{ const r=new FileReader(); r.onload=()=>res(r.result); r.onerror=rej; r.readAsDataURL(file); }); }
+function ipDataURLToFile(dataURL, name='photo.png'){
+  const [head,body]=dataURL.split(',');
+  const mime=(head.match(/:(.*?);/)||[])[1]||'image/png';
+  const bin=atob(body); const u8=new Uint8Array(bin.length);
+  for(let i=0;i<bin.length;i++)u8[i]=bin.charCodeAt(i);
+  return new File([u8],name,{type:mime});
+}
+function ipCanvasToBlob(c){ return new Promise((res,rej)=>c.toBlob(b=>b?res(b):rej(new Error('canvas toBlob 失败')),'image/png')); }
+function ipBlobToImg(blob){ return new Promise((res,rej)=>{ const img=new Image(); img.onload=()=>res(img); img.onerror=rej; img.src=URL.createObjectURL(blob); }); }
+
+// 合成：用抠出的透明 PNG（前景）铺在目标背景色上
+function ipComposite(cutoutBlob, bgColor){
+  return ipBlobToImg(cutoutBlob).then(img=>{
+    const c=document.createElement('canvas'); c.width=img.width; c.height=img.height;
+    const ctx=c.getContext('2d');
+    ctx.fillStyle=bgColor; ctx.fillRect(0,0,c.width,c.height);
+    ctx.drawImage(img,0,0);
+    return ipCanvasToBlob(c);
+  });
+}
+
+// 色度键 fallback：无网络/模型加载失败时，用背景色近似值做简单抠图
+function ipChromaCutout(img){
+  const c=document.createElement('canvas'); c.width=img.width; c.height=img.height;
+  const ctx=c.getContext('2d'); ctx.drawImage(img,0,0);
+  const d=ctx.getImageData(0,0,c.width,c.height), px=d.data;
+  // 取四角平均色作为背景参考色
+  const corners=[[0,0],[c.width-1,0],[0,c.height-1],[c.width-1,c.height-1]];
+  let r=0,g=0,b=0;
+  corners.forEach(([x,y])=>{ const i=(y*c.width+x)*4; r+=px[i]; g+=px[i+1]; b+=px[i+2]; });
+  r/=4; g/=4; b/=4;
+  const th=70; // 色差阈值
+  for(let i=0;i<px.length;i+=4){
+    const dr=px[i]-r, dg=px[i+1]-g, db=px[i+2]-b;
+    const dist=Math.sqrt(dr*dr+dg*dg+db*db);
+    if(dist<th){ px[i+3]=0; } // 接近背景色 → 透明
+  }
+  ctx.putImageData(d,0,0);
+  return ipCanvasToBlob(c);
+}
+
+async function ipAiBg(){
+  if(!ip.img){ toast('请先上传照片','error'); return; }
+  const bg=$('ip-photobg').value;
+  if(!bg){ toast('请选择背景色','error'); return; }
+
+  const btn=$('ip-aibg-btn'), prog=$('ip-aibg-progress'), fill=$('ip-aibg-fill'), txt=$('ip-aibg-text');
+  btn.disabled=true; prog.style.display='block'; fill.style.width='0%'; txt.textContent='准备模型…';
+
+  // 抠图永远基于"原始上传照片"，避免二次换背景时对已合成图重复抠图
+  const srcImg = ip.originalImg || ip.img;
+
+  try{
+    let cutout;
+    // 缓存：同一张源图（按 src + 尺寸 标识）不重复推理
+    const srcKey = srcImg.src + '|' + srcImg.width + 'x' + srcImg.height;
+    if(ip.cutout && ip.cutoutFor===srcKey){
+      cutout = ip.cutout;
+      fill.style.width='100%'; txt.textContent='使用缓存抠图';
+    }else{
+      // 1) 尝试 AI 抠图（@imgly/background-removal，ISNet 人像分割）
+      try{
+        const removeBg = await window.__ipLoadBgRemoval();
+        // 原图转 dataURL → File
+        const dataURL = await (async()=>{
+          const c=document.createElement('canvas'); c.width=srcImg.width; c.height=srcImg.height;
+          c.getContext('2d').drawImage(srcImg,0,0); return c.toDataURL('image/png');
+        })();
+        const file = ipDataURLToFile(dataURL);
+        cutout = await removeBg(file, {
+          model:'isnet_fp16',
+          progress:(key,cur,total)=>{ if(total>0){ const p=Math.round(cur/total*100); fill.style.width=p+'%'; txt.textContent='AI 抠图中… '+p+'%'; } },
+        });
+        ip.cutout = cutout; ip.cutoutFor = srcKey; // 缓存透明PNG
+        fill.style.width='100%'; txt.textContent='抠图完成';
+      }catch(e){
+        console.warn('AI 抠图失败，回退色度键:', e);
+        txt.textContent='AI 不可用，本地色度键抠图…';
+        cutout = await ipChromaCutout(srcImg);
+        ip.cutout = cutout; ip.cutoutFor = srcKey;
+      }
+    }
+
+    // 2) 合成背景色
+    txt.textContent='合成背景色…';
+    const finalBlob = await ipComposite(cutout, bg);
+    const img = await ipBlobToImg(finalBlob);
+
+    // 3) 更新照片（替换原图，保持排版）
+    ip.img = img; ip.rotImg = null; ip.rot = false;
+    $('ip-rot-v').classList.add('on'); $('ip-rot-h').classList.remove('on');
+    ipBuildRot();
+    $('ip-tip').style.display='none';
+    $('ip-upload').classList.add('has-photo');
+    ipRender();
+    toast('背景更换成功','success');
+  }catch(e){
+    console.error(e);
+    toast('背景处理失败，请重试','error');
+  }finally{
+    btn.disabled=false;
+    setTimeout(()=>{ prog.style.display='none'; }, 800);
+  }
+}
 function ipUnitChange(){ ip.unit=$('ip-unit').value; $('ip-ruler-corner').textContent=ip.unit==='cm'?'cm':'inch'; ipRender(); }
 // 标尺单位换算：1 刻度 = 当前单位（cm → 10mm，inch → 25.4mm）
 function ipUnitMm(){ return ip.unit==='cm' ? 10 : 25.4; }
@@ -1407,13 +1555,14 @@ function ipPick(f){
   img.src=URL.createObjectURL(f);
 }
 function ipSetImg(img){
-  ip.img=img; ipBuildRot();
+  ip.img=img; ip.originalImg=img; ip.cutout=null; ip.cutoutFor=null; // 换图清空抠图缓存
+  ipBuildRot();
   $('ip-tip').style.display='none';
   $('ip-upload').classList.add('has-photo');
   ipRender();
 }
 function ipRemovePhoto(){
-  ip.img=null; ip.rotImg=null;
+  ip.img=null; ip.rotImg=null; ip.originalImg=null; ip.cutout=null; ip.cutoutFor=null;
   $('ip-upload').classList.remove('has-photo');
   $('ip-tip').style.display='';
   const c=$('ip-thumb'); c.getContext('2d').clearRect(0,0,c.width,c.height);
