@@ -45,6 +45,11 @@ button:hover{opacity:.9}
 button.ghost{background:#fff;color:var(--pri);border:1px solid var(--pri)}
 button.ok{background:var(--ok)}button.warn{background:var(--warn)}button.danger{background:var(--danger)}
 .hint{font-size:12px;color:var(--muted);margin-top:8px}
+/* 主题色选择 */
+.theme-swatches{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.theme-swatches .sw{width:34px;height:34px;border-radius:8px;cursor:pointer;border:2px solid transparent;box-shadow:0 0 0 1px var(--border) inset}
+.theme-swatches .sw.on{border-color:#fff;box-shadow:0 0 0 2px var(--pri)}
+
 table{width:100%;border-collapse:collapse;font-size:13px}
 th,td{padding:8px 6px;text-align:left;border-bottom:1px solid var(--border)}
 th{color:var(--muted);font-weight:500;white-space:nowrap}
@@ -84,6 +89,20 @@ pre{background:#0f172a;color:#e2e8f0;padding:14px;border-radius:10px;overflow-x:
 tr.dragging{opacity:.4}
 tr.drag-over td{border-top:2px solid var(--pri)}
 .drag-handle{cursor:grab;color:#9ca3af;user-select:none;letter-spacing:-1px}
+/* 计价打印机器卡片 */
+.pm-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:14px}
+.pm-card{background:#fff;border:1px solid var(--border);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:8px;position:relative}
+.pm-card .pm-head{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.pm-card .pm-name{font-weight:700;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pm-card .pm-price{color:var(--danger);font-weight:700;font-size:18px}
+.pm-card .pm-price small{font-size:12px;color:var(--muted);font-weight:400}
+.pm-tags{display:flex;gap:4px;flex-wrap:wrap}
+.pm-tags .t{font-size:11px;padding:2px 7px;border-radius:6px;background:var(--bg);color:var(--muted);border:1px solid var(--border)}
+.pm-drop{border:2px dashed var(--border);border-radius:10px;padding:20px;text-align:center;color:var(--muted);font-size:13px;cursor:pointer;transition:.15s;min-height:76px;display:flex;align-items:center;justify-content:center}
+.pm-drop:hover,.pm-drop.dragover{border-color:var(--pri);color:var(--pri);background:#eff6ff}
+.pm-card .drag-handle{position:absolute;left:8px;top:10px;cursor:grab}
+.pm-actions{display:flex;gap:6px;justify-content:flex-end}
+.pm-actions button{padding:4px 10px;font-size:12px}
 
 /* 侧边栏收缩 */
 body.side-hidden aside{display:none}
@@ -271,7 +290,6 @@ button.btn-disabled{background:#e5e7eb !important;color:#9ca3af !important;borde
     <a data-v="tpl">🧩 模板打印</a>
     <a data-v="api">🔗 接口打印</a>
     <a data-v="local">🖨️ 本机打印</a>
-    <a data-v="idphoto">🖼️ 证件排版</a>
     <div class="group">管理</div>
     <a data-v="shop">🏪 自助打印</a>
     <a data-v="printers">🖨️ 打印机管理</a>
@@ -301,7 +319,7 @@ button.btn-disabled{background:#e5e7eb !important;color:#9ca3af !important;borde
   <div class="cards">
     <div class="card" style="cursor:pointer" onclick="switchView('local')"><div class="label">📄 普通打印</div><div class="value" style="font-size:15px">选择文件快速打印</div></div>
     <div class="card" style="cursor:pointer" onclick="switchView('local');setTimeout(()=>localSub('priced'),50)"><div class="label">💰 计价打印</div><div class="value" style="font-size:15px">自动计价并打印</div></div>
-    <div class="card" style="cursor:pointer" onclick="switchView('idphoto')"><div class="label">🖼️ 证件排版</div><div class="value" style="font-size:15px">快速制证打印</div></div>
+    <div class="card" style="cursor:pointer" onclick="switchView('local')"><div class="label">🖼️ 证件排版</div><div class="value" style="font-size:15px">快速制证排版打印</div></div>
   </div>
   <div class="panel">
     <div class="chart-head">
@@ -561,9 +579,16 @@ button.btn-disabled{background:#e5e7eb !important;color:#9ca3af !important;borde
     <div id="l-printers" class="mt"></div>
   </div>
   </div>
+  <!-- 计价打印（打印机器卡片 + 拖拽计价） -->
+  <div id="v-local-priced" class="hidden">
+    <div class="backbar"><button onclick="localBack()">← 返回</button><h1>计价打印</h1><div class="grow"></div>
+      <button class="ghost" onclick="openPriceRecords()">📋 日志记录</button>
+      <button onclick="openPriceMachine()">＋ 添加机器</button>
+    </div>
+    <div class="hint">把文件拖到某台机器卡片上，按该机器「元/页」自动计价并打印；机器卡片可拖拽排序。</div>
+    <div id="pm-list" class="pm-grid mt"></div>
+  </div>
 </div>
-
-<!-- 证件排版（无限画布工作台，悬浮调整栏） -->
 <div class="view" id="v-idphoto">
   <div class="idp">
     <div class="idp-top">
@@ -997,6 +1022,14 @@ button.btn-disabled{background:#e5e7eb !important;color:#9ca3af !important;borde
   <div class="panel"><h2>访问令牌（Access Token）</h2>
     <div class="row"><input type="text" id="s-token" style="flex:1" placeholder="与服务端 OP_SERVER_TOKEN 保持一致"><button onclick="saveToken()">保存令牌</button></div>
     <div class="hint">服务端设置 OP_SERVER_TOKEN 后，管理接口需携带此令牌。令牌仅保存在浏览器本地（localStorage），用于访问当前后台。</div>
+  </div>
+  <div class="panel"><h2>界面主题色</h2>
+    <div class="row">
+      <div class="theme-swatches" id="theme-swatches"></div>
+      <input type="color" id="theme-custom" value="#2563eb" onchange="setTheme(this.value, true)" title="自定义颜色">
+      <button class="ghost" onclick="setTheme('', false)">恢复默认</button>
+    </div>
+    <div class="hint">主题色仅保存在浏览器本地，立即生效。选择后全局按钮、选中态、强调色统一为该颜色（单色系）。</div>
   </div>
 </div>
 
@@ -1618,15 +1651,24 @@ async function loadLocal(){
 }
 function localSub(t){
   $('v-local-home').classList.add('hidden');
-  $('v-local-normal').classList.remove('hidden');
-  pricedMode = (t==='priced');
-  $('l-title').textContent = pricedMode?'计价打印':'普通打印';
-  $('l-status').textContent = pricedMode ? '💰 计价模式：打印后按「份数 × 单价」自动计入账单' : '';
-  loadLocalPrinters();
+  if(t==='priced'){
+    $('v-local-normal').classList.add('hidden');
+    $('v-local-priced').classList.remove('hidden');
+    pricedMode=true;
+    loadPriceMachines();
+  }else{
+    $('v-local-priced').classList.add('hidden');
+    $('v-local-normal').classList.remove('hidden');
+    pricedMode=false;
+    $('l-title').textContent='普通打印';
+    $('l-status').textContent='';
+    loadLocalPrinters();
+  }
 }
 function localBack(){
   $('v-local-home').classList.remove('hidden');
   $('v-local-normal').classList.add('hidden');
+  $('v-local-priced').classList.add('hidden');
   pricedMode=false;
 }
 async function loadLocalPrinters(){
@@ -1694,6 +1736,122 @@ async function discover(){
   const list=r.data||[];
   $('l-disc').textContent=list.length?('发现 '+list.length+' 台'):'未发现';
   $('l-printers').innerHTML=list.map(p=>`<div class="hint">• ${p.name} — ${p.ip}:${p.port} ${p.model||''}</div>`).join('');
+}
+
+/* 计价打印（打印机器 + 拖拽计价） */
+let PM_LIST=[];
+async function loadPriceMachines(){
+  PM_LIST=(await api('/api/price-machines')).data||[];
+  renderPriceMachines();
+}
+function renderPriceMachines(){
+  const wrap=$('pm-list');
+  if(!PM_LIST.length){
+    wrap.innerHTML='<div class="empty-box hint" style="grid-column:1/-1">暂无打印机器，点击右上角「＋ 添加机器」创建（机器 = 一组计价规则 + 打印机配置）。</div>';
+    return;
+  }
+  wrap.innerHTML=PM_LIST.map((m,i)=>`<div class="pm-card" data-i="${i}" draggable="true">
+    <span class="drag-handle" title="拖拽排序">⣿</span>
+    <div class="pm-head" style="padding-left:20px"><span class="pm-name">${esc(m.name)}</span><span class="pm-price">${Number(m.price).toFixed(2)}<small> 元/页</small></span></div>
+    <div class="pm-tags">
+      <span class="t">${esc(m.printer||'默认打印机')}</span>
+      <span class="t">${esc(m.paper_size||'A4')}</span>
+      <span class="t">${m.layout===1?'横版':'竖版'}</span>
+      <span class="t">${m.color===1?'彩色':'黑白'}</span>
+      <span class="t">${m.duplex===1?'双面':'单面'}</span>
+    </div>
+    <div class="pm-drop" onclick="pickPricedFile('${m.id}')">点击选择 或 拖拽文件到此处<br><span style="font-size:11px">自动计价并打印</span></div>
+    <div class="pm-actions">
+      <button class="ghost" onclick="openPriceMachine('${m.id}')">编辑</button>
+      <button class="danger" onclick="delPriceMachine('${m.id}')">删除</button>
+    </div>
+  </div>`).join('');
+  // 拖拽排序
+  [...wrap.querySelectorAll('.pm-card')].forEach(card=>{
+    const i=+card.dataset.i;
+    card.ondragstart=e=>{ PM_DRAG=i; e.dataTransfer.effectAllowed='move'; };
+    card.ondragover=e=>{ e.preventDefault(); card.classList.add('dragover'); };
+    card.ondragleave=()=>card.classList.remove('dragover');
+    card.ondrop=e=>{ e.preventDefault(); card.classList.remove('dragover'); if(PM_DRAG>=0&&PM_DRAG!==i){ const [m]=PM_LIST.splice(PM_DRAG,1); PM_LIST.splice(i,0,m); savePriceMachines(); renderPriceMachines(); } PM_DRAG=-1; };
+    card.ondragend=()=>{ card.classList.remove('dragover'); PM_DRAG=-1; };
+  });
+  // 文件拖拽到 drop 区
+  [...wrap.querySelectorAll('.pm-drop')].forEach(drop=>{
+    drop.ondragover=e=>{ e.preventDefault(); drop.classList.add('dragover'); };
+    drop.ondragleave=()=>drop.classList.remove('dragover');
+    drop.ondrop=e=>{ e.preventDefault(); drop.classList.remove('dragover'); const id=drop.getAttribute('onclick').match(/'([^']+)'/)[1]; const f=e.dataTransfer.files[0]; if(f) doPricedPrint(id,f); };
+  });
+}
+let PM_DRAG=-1;
+let PM_FILE_INPUT=null, PM_FILE_MACHINE='';
+function pickPricedFile(id){
+  PM_FILE_MACHINE=id;
+  if(!PM_FILE_INPUT){ PM_FILE_INPUT=document.createElement('input'); PM_FILE_INPUT.type='file'; PM_FILE_INPUT.accept='.pdf,.png,.jpg,.jpeg,.doc,.docx,.xls,.xlsx,.ppt,.pptx'; PM_FILE_INPUT.onchange=()=>{ const f=PM_FILE_INPUT.files[0]; if(f) doPricedPrint(PM_FILE_MACHINE,f); }; document.body.appendChild(PM_FILE_INPUT); }
+  PM_FILE_INPUT.value=''; PM_FILE_INPUT.click();
+}
+async function doPricedPrint(id, f){
+  const m=PM_LIST.find(x=>x.id===id); if(!m) return;
+  toast(`正在计价打印「${m.name}」…`, 'success');
+  const b64=btoa(String.fromCharCode(...new Uint8Array(await f.arrayBuffer())));
+  const r=await api('/api/priced/print',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({machine_id:id, base64:b64, filename:f.name, copies:1})});
+  if(r.code===0){ beep(); toast(`✅ ${f.name}：${r.data.pages_count} 页 × ${Number(m.price).toFixed(2)} 元 = ${Number(r.data.amount).toFixed(2)} 元，已打印`,'ok'); }
+  else toast('❌ 计价打印失败：'+(r.error||''),'error');
+}
+async function savePriceMachines(){ await api('/api/price-machines',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(PM_LIST)}); }
+async function delPriceMachine(id){ if(!confirm('删除该打印机器？'))return; PM_LIST=PM_LIST.filter(m=>m.id!==id); await savePriceMachines(); renderPriceMachines(); }
+
+function openPriceMachine(id){
+  const m=id?PM_LIST.find(x=>x.id===id):null;
+  let ov=document.createElement('div');
+  ov.className='ov-mask'; ov.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:999;display:flex;align-items:center;justify-content:center';
+  ov.innerHTML=`<div style="background:#fff;border-radius:12px;width:560px;max-width:94vw;overflow:hidden">
+    <div style="padding:12px 16px;border-bottom:1px solid var(--border);font-weight:700">${m?'编辑机器':'添加机器'}</div>
+    <div style="padding:16px;display:flex;flex-direction:column;gap:12px">
+      <div class="row"><label>机器名称</label><input type="text" id="pm-f-name" style="flex:1" value="${esc(m?.name||'')}" placeholder="如：前台打印A"></div>
+      <div class="row"><label>单价(元/页)</label><input type="number" id="pm-f-price" step="0.01" min="0.01" style="width:120px" value="${m?.price??0.2}">
+        <label>打印机</label><select id="pm-f-printer" style="flex:1"><option value="">默认打印机</option></select></div>
+      <div class="row"><label>纸张</label><select id="pm-f-paper" style="width:140px"><option value="A4">A4</option><option value="A3">A3</option><option value="A5">A5</option><option value="5寸">5寸</option><option value="6寸">6寸</option><option value="7寸">7寸</option><option value="8寸">8寸</option><option value="10寸">10寸</option><option value="80mm">80mm</option></select>
+        <label>方向</label><select id="pm-f-layout" style="width:90px"><option value="0">竖版</option><option value="1">横版</option></select>
+        <label>色彩</label><select id="pm-f-color" style="width:90px"><option value="0">黑白</option><option value="1">彩色</option></select>
+        <label>双面</label><select id="pm-f-duplex" style="width:90px"><option value="0">单面</option><option value="1">双面</option></select></div>
+    </div>
+    <div style="padding:12px 16px;border-top:1px solid var(--border);display:flex;justify-content:flex-end;gap:8px">
+      <button class="ghost" onclick="this.closest('.ov-mask').remove()">取消</button>
+      <button onclick="submitPriceMachine('${id||''}')">确定</button>
+    </div>
+  </div>`;
+  document.body.appendChild(ov);
+  // 回填下拉
+  if(m){ $('pm-f-paper').value=m.paper_size||'A4'; $('pm-f-layout').value=String(m.layout||0); $('pm-f-color').value=String(m.color||0); $('pm-f-duplex').value=String(m.duplex||0); }
+  // 填充打印机下拉
+  api('/getPrinter',{method:'POST'}).then(r=>{
+    const sel=$('pm-f-printer');
+    (r.data||[]).forEach(p=>{ const o=document.createElement('option'); if(typeof p==='string'){o.value=p;o.textContent=p;}else{o.value=p.value;o.textContent=p.label||p.value;} sel.appendChild(o); });
+    if(m) sel.value=m.printer||'';
+  });
+}
+async function submitPriceMachine(id){
+  const name=$('pm-f-name').value.trim();
+  if(!name){ toast('机器名称不能为空','error'); return; }
+  const price=parseFloat($('pm-f-price').value)||0;
+  if(price<=0){ toast('单价必须大于 0','error'); return; }
+  const obj={name, price, printer:$('pm-f-printer').value, paper_size:$('pm-f-paper').value, layout:+$('pm-f-layout').value, color:+$('pm-f-color').value, duplex:+$('pm-f-duplex').value};
+  if(id){ const idx=PM_LIST.findIndex(x=>x.id===id); if(idx>=0) Object.assign(PM_LIST[idx], obj); }
+  else { obj.id='pm'+Date.now(); PM_LIST.push(obj); }
+  await savePriceMachines(); renderPriceMachines();
+  document.querySelector('.ov-mask').remove();
+}
+
+async function openPriceRecords(){
+  const list=(await api('/api/price-records')).data||[];
+  let ov=document.createElement('div');
+  ov.className='ov-mask'; ov.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:999;display:flex;align-items:center;justify-content:center';
+  ov.innerHTML=`<div style="background:#fff;border-radius:12px;width:920px;max-width:96vw;overflow:hidden">
+    <div style="padding:12px 16px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center"><b>计价打印记录</b><button class="ghost" onclick="this.closest('.ov-mask').remove()">✕</button></div>
+    <div style="overflow-x:auto;max-height:70vh"><table><thead><tr><th>文件</th><th>文档页数</th><th>计费页数</th><th>单价(元)</th><th>金额(元)</th><th>打印机</th><th>纸张</th><th>份数</th><th>色彩</th><th>双面</th><th>时间</th></tr></thead>
+    <tbody>${list.map(r=>`<tr><td>${esc(r.filename)}</td><td>${r.pages_count}</td><td>${r.pages}</td><td>${Number(r.price).toFixed(2)}</td><td class="red">${Number(r.amount).toFixed(2)}</td><td>${esc(r.printer||'')}</td><td>${esc(r.paper_size||'')}</td><td>${r.copies}</td><td>${r.color?'彩色':'黑白'}</td><td>${r.duplex?'双面':'单面'}</td><td>${ts(r.created_at)}</td></tr>`).join('')||'<tr><td colspan=11 class="hint">暂无记录</td></tr>'}</tbody></table></div>
+  </div>`;
+  document.body.appendChild(ov);
 }
 
 /* 打印队列 / 日志 */
@@ -2251,6 +2409,37 @@ async function uploadShopImg(kind){
   if(kind==='logo'){ SHOP.shop.logo=url; $('sc-logo-img').src=url; $('sc-logo-img').classList.remove('hidden'); }
   else { SHOP.shop.banner=SHOP.shop.banner||[]; SHOP.shop.banner.push(url); renderBannerImgs(SHOP.shop.banner); }
   toast('已上传');
+}
+
+/* 主题色（单色系 UI） */
+const THEME_COLORS=['#2563eb','#0ea5e9','#0d9488','#16a34a','#7c3aed','#db2777','#ea580c','#e11d48','#111827'];
+function hexDarken(hex, f){
+  const n=parseInt(hex.slice(1),16);
+  const r=Math.max(0,Math.round(((n>>16)&255)*f)), g=Math.max(0,Math.round(((n>>8)&255)*f)), b=Math.max(0,Math.round((n&255)*f));
+  return '#'+((1<<24)+(r<<16)+(g<<8)+b).toString(16).slice(1);
+}
+function setTheme(color, persist){
+  if(!color||color==='#2563eb'){ // 恢复默认
+    document.documentElement.style.removeProperty('--pri');
+    document.documentElement.style.removeProperty('--pri2');
+    if(persist) localStorage.removeItem('printbox_theme');
+  }else{
+    document.documentElement.style.setProperty('--pri', color);
+    document.documentElement.style.setProperty('--pri2', hexDarken(color, 0.72));
+    if(persist) localStorage.setItem('printbox_theme', color);
+  }
+  renderThemeSwatches();
+}
+function renderThemeSwatches(){
+  const cur=localStorage.getItem('printbox_theme')||'#2563eb';
+  $('theme-swatches').innerHTML=THEME_COLORS.map(c=>
+    `<span class="sw ${c===cur?'on':''}" style="background:${c}" onclick="setTheme('${c}',true)" title="${c}"></span>`).join('');
+  const ci=$('theme-custom'); if(ci) ci.value=cur;
+}
+function initTheme(){
+  const saved=localStorage.getItem('printbox_theme');
+  if(saved){ document.documentElement.style.setProperty('--pri', saved); document.documentElement.style.setProperty('--pri2', hexDarken(saved,0.72)); }
+  renderThemeSwatches();
 }
 
 /* 工具 */
@@ -2892,9 +3081,14 @@ function ipBuildLayout(L, scale){
       img.className='ip-photo-img';
       img.src=ip.img.src;
       img.alt='';
-      const iw=ip.rot?cellH:cellW, ih=ip.rot?cellW:cellH;
-      const kx=Math.round(offx/100*cellW), ky=Math.round(offy/100*cellH);
-      img.style.cssText=`width:${iw}px;height:${ih}px;transform:translate3d(calc(-50% + ${kx}px), calc(-50% + ${ky}px), 0) rotate(${ip.rot?90:0}deg) scale(${pscale})`;
+      const iw=ip.rot?cellH:cellW, ih=ip.rot?cellW:cellH; // 格子宽高（旋转后）
+      // cover 等比填充：照片按格子比例放大到铺满，多出部分被遮罩裁剪；
+      // 移动（offx/offy）时照片比格子大，有裁剪余量，不会切头/露出空白。
+      const nw=ip.img.naturalWidth||ip.img.width||iw, nh=ip.img.naturalHeight||ip.img.height||ih;
+      const cs=Math.max(iw/nw, ih/nh);
+      const rw=nw*cs, rh=nh*cs;
+      const kx=offx/100*cellW, ky=offy/100*cellH;
+      img.style.cssText=`width:${rw}px;height:${rh}px;transform:translate3d(calc(-50% + ${kx}px), calc(-50% + ${ky}px), 0) rotate(${ip.rot?90:0}deg) scale(${pscale})`;
       item.appendChild(img);
     }
     frag.appendChild(item);
@@ -3271,6 +3465,7 @@ function ipCropApply(){
   cropped.src=c.toDataURL('image/jpeg',0.92);
 }
 
+initTheme();
 loadHome();
 </script>
 </body>

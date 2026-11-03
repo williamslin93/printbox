@@ -555,3 +555,61 @@ func (s *Store) Machines() ([]*Machine, error) {
 func (s *Store) SaveMachines(list []*Machine) error {
 	return s.SetJSONSetting("machines", list)
 }
+
+// PriceMachine 计价打印机器（拖文件到机器，按元/页自动计价）。
+type PriceMachine struct {
+	ID        string  `json:"id"`
+	Name      string  `json:"name"`       // 机器名
+	Price     float64 `json:"price"`      // 元/页
+	Printer   string  `json:"printer"`    // 打印机
+	PaperSize string  `json:"paper_size"` // 纸张
+	Layout    int     `json:"layout"`     // 1=横版 0=竖版
+	Color     int     `json:"color"`      // 1=彩色 0=黑白
+	Duplex    int     `json:"duplex"`     // 1=双面 0=单面
+}
+
+// PriceRecord 计价打印记录。
+type PriceRecord struct {
+	ID         string  `json:"id"`
+	Filename   string  `json:"filename"`
+	FilePath   string  `json:"file_path"`
+	PagesCount int     `json:"pages_count"` // 文档页数
+	Pages      int     `json:"pages"`       // 计费页数
+	Price      float64 `json:"price"`       // 元/页
+	Amount     float64 `json:"amount"`      // 合计金额（元）
+	Printer    string  `json:"printer"`
+	PaperSize  string  `json:"paper_size"`
+	Copies     int     `json:"copies"`
+	Layout     int     `json:"layout"`
+	Color      int     `json:"color"`
+	Duplex     int     `json:"duplex"`
+	CreatedAt  int64   `json:"created_at"`
+}
+
+// PriceMachines 返回计价打印机器列表。
+func (s *Store) PriceMachines() ([]*PriceMachine, error) {
+	var list []*PriceMachine
+	if err := s.GetJSONSetting("price_machines", &list); err != nil && err != sql.ErrNoRows {
+		return nil, err
+	}
+	return list, nil
+}
+
+// SavePriceMachines 保存计价打印机器列表。
+func (s *Store) SavePriceMachines(list []*PriceMachine) error {
+	return s.SetJSONSetting("price_machines", list)
+}
+
+// PriceRecords 返回计价打印记录。
+func (s *Store) PriceRecords() ([]*PriceRecord, error) {
+	var list []*PriceRecord
+	if err := s.GetJSONSetting("price_records", &list); err != nil && err != sql.ErrNoRows {
+		return nil, err
+	}
+	return list, nil
+}
+
+// SavePriceRecords 保存计价打印记录。
+func (s *Store) SavePriceRecords(list []*PriceRecord) error {
+	return s.SetJSONSetting("price_records", list)
+}

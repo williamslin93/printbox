@@ -487,6 +487,49 @@ func New(cfg *config.Config, svc *service.Service) *gin.Engine {
 		c.FileAttachment(job.FilePath, job.Filename)
 	})
 
+	// ---- 计价打印（打印机器 + 拖拽计价 + 记录）----
+	adminGroup.GET("/api/price-machines", func(c *gin.Context) {
+		list, err := svc.ListPriceMachines()
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+			return
+		}
+		c.JSON(http.StatusOK, gin.H{"code": 0, "data": list})
+	})
+	adminGroup.POST("/api/price-machines", func(c *gin.Context) {
+		var list []*store.PriceMachine
+		if err := c.ShouldBindJSON(&list); err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "参数错误: " + err.Error()})
+			return
+		}
+		if err := svc.SavePriceMachines(list); err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+			return
+		}
+		c.JSON(http.StatusOK, gin.H{"code": 0})
+	})
+	adminGroup.GET("/api/price-records", func(c *gin.Context) {
+		list, err := svc.ListPriceRecords()
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+			return
+		}
+		c.JSON(http.StatusOK, gin.H{"code": 0, "data": list})
+	})
+	adminGroup.POST("/api/priced/print", func(c *gin.Context) {
+		var req service.PricedPrintRequest
+		if err := c.ShouldBindJSON(&req); err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "参数错误: " + err.Error()})
+			return
+		}
+		rec, err := svc.PricedPrint(req)
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+			return
+		}
+		c.JSON(http.StatusOK, gin.H{"code": 0, "data": rec})
+	})
+
 	adminGroup.GET("/api/devices", func(c *gin.Context) {
 		devs, _ := svc.ListDevices()
 		banned, _ := svc.ListBanned()
