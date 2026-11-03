@@ -19,14 +19,21 @@
 :root{--pri:#2563eb;--pri2:#1e40af;--ok:#16a34a;--warn:#d97706;--danger:#dc2626;--border:#e5e7eb;--text:#111827;--muted:#6b7280;--bg:#f5f6f8;--side:#1e293b}
 *{box-sizing:border-box;margin:0;padding:0}
 body{font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;background:var(--bg);color:var(--text);font-size:14px;display:flex;min-height:100vh}
-/* 侧边栏 */
-aside{width:190px;background:var(--side);color:#cbd5e1;flex-shrink:0;position:sticky;top:0;height:100vh;overflow-y:auto}
-aside .brand{display:flex;align-items:center;gap:8px;padding:18px 16px;font-size:16px;font-weight:700;color:#fff;border-bottom:1px solid #334155}
-aside .brand small{display:block;font-size:11px;font-weight:400;color:#94a3b8}
-nav a{display:flex;align-items:center;gap:10px;padding:12px 18px;color:#cbd5e1;text-decoration:none;font-size:14px;border-left:3px solid transparent;cursor:pointer}
-nav a:hover{background:#334155;color:#fff}
-nav a.on{background:#334155;color:#fff;border-left-color:var(--pri)}
-nav .group{padding:12px 18px 4px;font-size:11px;color:#64748b}
+/* 侧边栏（白色 + 单色系） */
+aside{width:190px;background:#fff;color:var(--text);flex-shrink:0;position:sticky;top:0;height:100vh;overflow-y:auto;border-right:1px solid var(--border)}
+aside .brand{display:flex;align-items:center;gap:8px;padding:18px 16px;font-size:16px;font-weight:700;color:var(--text);border-bottom:1px solid var(--border)}
+aside .brand .ico{color:var(--pri)}
+aside .brand small{display:block;font-size:11px;font-weight:400;color:var(--muted)}
+nav a{display:flex;align-items:center;gap:10px;padding:12px 18px;color:var(--muted);text-decoration:none;font-size:14px;border-left:3px solid transparent;cursor:pointer}
+nav a .ico{color:var(--muted)}
+nav a:hover{background:#f3f4f6;color:var(--text)}
+nav a:hover .ico{color:var(--text)}
+nav a.on{background:#eff6ff;color:var(--pri);border-left-color:var(--pri);font-weight:600}
+nav a.on .ico{color:var(--pri)}
+nav .group{padding:12px 18px 4px;font-size:11px;color:var(--muted)}
+/* 单色线框图标 */
+.ico{width:16px;height:16px;flex-shrink:0;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;vertical-align:-3px}
+.ico-lg{width:22px;height:22px}
 /* 主区 */
 main{flex:1;padding:20px;min-width:0}
 .pagehead{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px}
@@ -250,10 +257,9 @@ button.btn-disabled{background:#e5e7eb !important;color:#9ca3af !important;borde
   nav .group{display:none}
 }
 /* 颜色选择按钮（替代原生 color input） */
-.ip-cbtn{display:inline-flex;align-items:center;gap:6px;background:#fff;border:1px solid var(--border);border-radius:6px;padding:4px 8px;cursor:pointer;font-size:12px;max-width:180px}
+.ip-cbtn{display:inline-flex;align-items:center;gap:6px;background:#fff;border:1px solid var(--border);border-radius:6px;padding:3px;cursor:pointer}
 .ip-cbtn:hover{border-color:var(--pri)}
-.ip-cbtn-swatch{width:18px;height:18px;border-radius:4px;border:1px solid var(--border);flex-shrink:0}
-.ip-cbtn-val{color:var(--muted);font-family:ui-monospace,monospace;font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ip-cbtn-swatch{width:26px;height:26px;border-radius:5px;border:1px solid var(--border);flex-shrink:0;background:repeating-conic-gradient(#e5e7eb 0 25%,#fff 0 50%) 0 0/10px 10px}
 /* 取色器弹窗（复刻原版 HSV 取色器） */
 .ip-cp-modal{position:fixed;inset:0;z-index:400;display:flex;align-items:center;justify-content:center}
 .ip-cp-mask{position:absolute;inset:0;background:rgba(0,0,0,.45)}
@@ -271,6 +277,11 @@ button.btn-disabled{background:#e5e7eb !important;color:#9ca3af !important;borde
 .ip-cp-bottom{display:flex;align-items:center;gap:10px;margin-top:12px}
 .ip-cp-preview{width:32px;height:32px;border-radius:6px;border:1px solid var(--border);overflow:hidden;background:repeating-conic-gradient(#e5e7eb 0 25%,#fff 0 50%) 0 0/8px 8px;flex-shrink:0}
 .ip-cp-preview i{display:block;width:100%;height:100%}
+.ip-cp-hex-row{display:flex;align-items:center;gap:5px;flex:1}
+.ip-cp-hex{width:82px;padding:5px 7px;border:1px solid var(--border);border-radius:6px;font-family:ui-monospace,monospace;font-size:12px;text-transform:uppercase}
+.ip-cp-alpha-label{font-size:12px;color:var(--muted);margin-left:2px}
+.ip-cp-alpha-num{width:46px;padding:5px 6px;border:1px solid var(--border);border-radius:6px;font-size:12px;text-align:right}
+.ip-cp-alpha-unit{font-size:12px;color:var(--muted)}
 .ip-cp-clear{background:none;color:var(--text);border:none;padding:6px 10px;font-size:13px;cursor:pointer;flex-shrink:0}
 .ip-cp-clear:hover{color:var(--danger)}
 .ip-cp-ok{background:#fff;color:var(--text);border:1px solid #cbd5e1;border-radius:6px;padding:6px 16px;font-size:13px;cursor:pointer;flex-shrink:0}
@@ -281,66 +292,95 @@ button.btn-disabled{background:#e5e7eb !important;color:#9ca3af !important;borde
 </style>
 </head>
 <body>
+<svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true">
+<symbol id="ico-home" viewBox="0 0 24 24"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></symbol>
+<symbol id="ico-wifi" viewBox="0 0 24 24"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M1.42 9a16 16 0 0 1 21.16 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><line x1="12" y1="20" x2="12.01" y2="20"/></symbol>
+<symbol id="ico-layout" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="9" y1="21" x2="9" y2="9"/></symbol>
+<symbol id="ico-link" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></symbol>
+<symbol id="ico-printer" viewBox="0 0 24 24"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></symbol>
+<symbol id="ico-store" viewBox="0 0 24 24"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/></symbol>
+<symbol id="ico-file" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></symbol>
+<symbol id="ico-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></symbol>
+<symbol id="ico-archive" viewBox="0 0 24 24"><polyline points="21 8 21 21 3 21 3 8"/><rect x="1" y="3" width="22" height="5"/><line x1="10" y1="12" x2="14" y2="12"/></symbol>
+<symbol id="ico-settings" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></symbol>
+<symbol id="ico-user" viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></symbol>
+<symbol id="ico-image" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></symbol>
+<symbol id="ico-trend" viewBox="0 0 24 24"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></symbol>
+<symbol id="ico-bar" viewBox="0 0 24 24"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></symbol>
+<symbol id="ico-dollar" viewBox="0 0 24 24"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></symbol>
+<symbol id="ico-download" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></symbol>
+<symbol id="ico-menu" viewBox="0 0 24 24"><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="18" x2="21" y2="18"/></symbol>
+<symbol id="ico-chevrons-left" viewBox="0 0 24 24"><polyline points="11 17 6 12 11 7"/><polyline points="18 17 13 12 18 7"/></symbol>
+<symbol id="ico-volume" viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"/></symbol>
+<symbol id="ico-plus" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></symbol>
+<symbol id="ico-map-pin" viewBox="0 0 24 24"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></symbol>
+<symbol id="ico-clipboard" viewBox="0 0 24 24"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1" ry="1"/></symbol>
+<symbol id="ico-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></symbol>
+<symbol id="ico-arrow-left" viewBox="0 0 24 24"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></symbol>
+<symbol id="ico-refresh" viewBox="0 0 24 24"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></symbol>
+<symbol id="ico-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></symbol>
+</svg>
+
 <aside>
-  <div class="brand">🖨️ PrintBox <small>管理后台</small></div>
+  <div class="brand"><svg class="ico"><use href="#ico-printer"/></svg> PrintBox <small>管理后台</small></div>
   <nav id="nav">
     <div class="group">打印服务</div>
-    <a data-v="home" class="on">🏠 系统首页</a>
-    <a data-v="air">📶 隔空打印</a>
-    <a data-v="tpl">🧩 模板打印</a>
-    <a data-v="api">🔗 接口打印</a>
-    <a data-v="local">🖨️ 本机打印</a>
+    <a data-v="home" class="on"><svg class="ico"><use href="#ico-home"/></svg> 系统首页</a>
+    <a data-v="air"><svg class="ico"><use href="#ico-wifi"/></svg> 隔空打印</a>
+    <a data-v="tpl"><svg class="ico"><use href="#ico-layout"/></svg> 模板打印</a>
+    <a data-v="api"><svg class="ico"><use href="#ico-link"/></svg> 接口打印</a>
+    <a data-v="local"><svg class="ico"><use href="#ico-printer"/></svg> 本机打印</a>
     <div class="group">管理</div>
-    <a data-v="shop">🏪 自助打印</a>
-    <a data-v="printers">🖨️ 打印机管理</a>
-    <a data-v="logs">📄 打印队列 / 日志</a>
-    <a data-v="devices">🌐 网络设备</a>
-    <a data-v="storage">📦 文档存储</a>
-    <a data-v="settings">⚙️ 系统设置</a>
-    <a data-v="account">👤 我的账户</a>
+    <a data-v="shop"><svg class="ico"><use href="#ico-store"/></svg> 自助打印</a>
+    <a data-v="printers"><svg class="ico"><use href="#ico-printer"/></svg> 打印机管理</a>
+    <a data-v="logs"><svg class="ico"><use href="#ico-file"/></svg> 打印队列 / 日志</a>
+    <a data-v="devices"><svg class="ico"><use href="#ico-globe"/></svg> 网络设备</a>
+    <a data-v="storage"><svg class="ico"><use href="#ico-archive"/></svg> 文档存储</a>
+    <a data-v="settings"><svg class="ico"><use href="#ico-settings"/></svg> 系统设置</a>
+    <a data-v="account"><svg class="ico"><use href="#ico-user"/></svg> 我的账户</a>
     <div class="side-tools">
-      <a id="side-toggle" title="收起/展开侧边栏">⇤ 收起侧边栏</a>
-      <a id="sound-toggle" title="打印完成提示音">🔕 声音提示：关</a>
+      <a id="side-toggle" title="收起/展开侧边栏"><svg class="ico"><use href="#ico-chevrons-left"/></svg> 收起侧边栏</a>
+      <a id="sound-toggle" title="打印完成提示音"><svg class="ico"><use href="#ico-volume"/></svg> 声音提示：关</a>
     </div>
   </nav>
 </aside>
-<button class="side-fab" id="side-fab" title="展开侧边栏" onclick="document.body.classList.remove('side-hidden')">☰</button>
+<button class="side-fab" id="side-fab" title="展开侧边栏" onclick="document.body.classList.remove('side-hidden')"><svg class="ico"><use href="#ico-menu"/></svg></button>
 
 <main>
 <!-- 系统首页 -->
 <div class="view on" id="v-home">
   <div class="pagehead"><h1>系统首页</h1><button class="ghost" onclick="loadHome()">刷新</button></div>
   <div class="cards">
-    <div class="card"><div class="label">🖨️ 打印机</div><div class="value" id="h-printer">0</div></div>
-    <div class="card"><div class="label">🔗 分享数量</div><div class="value" id="h-share">0</div></div>
-    <div class="card"><div class="label">📄 打印次数</div><div class="value" id="h-print">0</div></div>
-    <div class="card"><div class="label">📑 打印份数</div><div class="value" id="h-copy">0</div></div>
+    <div class="card"><div class="label"><svg class="ico"><use href="#ico-printer"/></svg> 打印机</div><div class="value" id="h-printer">0</div></div>
+    <div class="card"><div class="label"><svg class="ico"><use href="#ico-link"/></svg> 分享数量</div><div class="value" id="h-share">0</div></div>
+    <div class="card"><div class="label"><svg class="ico"><use href="#ico-file"/></svg> 打印次数</div><div class="value" id="h-print">0</div></div>
+    <div class="card"><div class="label"><svg class="ico"><use href="#ico-copy"/></svg> 打印份数</div><div class="value" id="h-copy">0</div></div>
   </div>
   <div class="cards">
-    <div class="card" style="cursor:pointer" onclick="switchView('local')"><div class="label">📄 普通打印</div><div class="value" style="font-size:15px">选择文件快速打印</div></div>
-    <div class="card" style="cursor:pointer" onclick="switchView('local');setTimeout(()=>localSub('priced'),50)"><div class="label">💰 计价打印</div><div class="value" style="font-size:15px">自动计价并打印</div></div>
-    <div class="card" style="cursor:pointer" onclick="switchView('local')"><div class="label">🖼️ 证件排版</div><div class="value" style="font-size:15px">快速制证排版打印</div></div>
+    <div class="card" style="cursor:pointer" onclick="switchView('local')"><div class="label"><svg class="ico"><use href="#ico-file"/></svg> 普通打印</div><div class="value" style="font-size:15px">选择文件快速打印</div></div>
+    <div class="card" style="cursor:pointer" onclick="switchView('local');setTimeout(()=>localSub('priced'),50)"><div class="label"><svg class="ico"><use href="#ico-dollar"/></svg> 计价打印</div><div class="value" style="font-size:15px">自动计价并打印</div></div>
+    <div class="card" style="cursor:pointer" onclick="switchView('local')"><div class="label"><svg class="ico"><use href="#ico-image"/></svg> 证件排版</div><div class="value" style="font-size:15px">快速制证排版打印</div></div>
   </div>
   <div class="panel">
     <div class="chart-head">
-      <span class="label">📈 打印趋势</span>
+      <span class="label"><svg class="ico"><use href="#ico-trend"/></svg> 打印趋势</span>
       <div class="seg" id="h-days">
         <button data-d="7" onclick="statDays(this)">近7天</button>
         <button data-d="15" class="on" onclick="statDays(this)">近15天</button>
         <button data-d="30" onclick="statDays(this)">近30天</button>
       </div>
       <div class="grow"></div>
-      <button class="ghost" onclick="downloadChart('h-trend-cv','打印趋势')" title="下载图表">⬇ 下载</button>
+      <button class="ghost" onclick="downloadChart('h-trend-cv','打印趋势')" title="下载图表"><svg class="ico"><use href="#ico-download"/></svg> 下载</button>
     </div>
     <canvas id="h-trend-cv" class="chart" style="height:300px"></canvas>
   </div>
   <div class="chart-row">
     <div class="panel">
-      <div class="chart-head"><span class="label">🖨️ 打印机</span><div class="grow"></div><button class="ghost" onclick="downloadChart('h-printer-cv','打印机')" title="下载图表">⬇ 下载</button></div>
+      <div class="chart-head"><span class="label"><svg class="ico"><use href="#ico-printer"/></svg> 打印机</span><div class="grow"></div><button class="ghost" onclick="downloadChart('h-printer-cv','打印机')" title="下载图表"><svg class="ico"><use href="#ico-download"/></svg> 下载</button></div>
       <canvas id="h-printer-cv" class="chart" style="height:260px"></canvas>
     </div>
     <div class="panel">
-      <div class="chart-head"><span class="label">🗂️ 打印方式</span><div class="grow"></div><button class="ghost" onclick="downloadChart('h-method-cv','打印方式')" title="下载图表">⬇ 下载</button></div>
+      <div class="chart-head"><span class="label"><svg class="ico"><use href="#ico-bar"/></svg> 打印方式</span><div class="grow"></div><button class="ghost" onclick="downloadChart('h-method-cv','打印方式')" title="下载图表"><svg class="ico"><use href="#ico-download"/></svg> 下载</button></div>
       <canvas id="h-method-cv" class="chart" style="height:260px"></canvas>
     </div>
   </div>
@@ -357,7 +397,7 @@ button.btn-disabled{background:#e5e7eb !important;color:#9ca3af !important;borde
   <!-- 列表页 -->
   <div id="air-list-view">
     <div class="pagehead">
-      <h1>📶 隔空打印</h1>
+      <h1><svg class="ico"><use href="#ico-wifi"/></svg> 隔空打印</h1>
       <div class="row">
         <select id="a-limit" onchange="airSetLimit()">
           <option value="12">12条/页</option><option value="24">24条/页</option>
@@ -365,7 +405,7 @@ button.btn-disabled{background:#e5e7eb !important;color:#9ca3af !important;borde
         </select>
         <input type="text" id="a-keyword" placeholder="搜索名称/分享码" style="width:150px" onkeydown="if(event.key==='Enter')airGoPage(1)">
         <button class="ghost" onclick="airGoPage(1)">搜索</button>
-        <button onclick="airEdit(null)">➕ 创建分享</button>
+        <button onclick="airEdit(null)"><svg class="ico"><use href="#ico-plus"/></svg> 创建分享</button>
         <button class="danger" id="a-batch-del" style="display:none" onclick="airBatchDelete()">批量删除</button>
       </div>
     </div>
@@ -383,7 +423,7 @@ button.btn-disabled{background:#e5e7eb !important;color:#9ca3af !important;borde
   <!-- 编辑页 -->
   <div id="air-edit-view" class="hidden">
     <div class="backbar">
-      <button onclick="airBackToList()">← 返回</button>
+      <button onclick="airBackToList()"><svg class="ico"><use href="#ico-arrow-left"/></svg> 返回</button>
       <h1 id="a-edit-title">创建分享</h1>
       <div class="grow"></div>
       <button class="ok" onclick="airSave()">保存</button>
@@ -452,7 +492,7 @@ button.btn-disabled{background:#e5e7eb !important;color:#9ca3af !important;borde
   <!-- 详情页 -->
   <div id="air-detail-view" class="hidden">
     <div class="backbar">
-      <button onclick="airBackToList()">← 返回</button>
+      <button onclick="airBackToList()"><svg class="ico"><use href="#ico-arrow-left"/></svg> 返回</button>
       <h1 id="a-detail-name">分享详情</h1>
       <div class="grow"></div>
       <button class="ghost" onclick="airEdit(airDetailCode)">编辑</button>
@@ -479,7 +519,7 @@ button.btn-disabled{background:#e5e7eb !important;color:#9ca3af !important;borde
           <div class="hint">扫码直达上传页</div>
         </div>
         <div class="hint" style="margin-top:10px">
-          <div>🔗 二维码及链接永久有效（除非手动停用或删除）</div>
+          <div><svg class="ico"><use href="#ico-link"/></svg> 二维码及链接永久有效（除非手动停用或删除）</div>
           <div id="a-d-meta" style="margin-top:6px"></div>
         </div>
       </div>
@@ -542,14 +582,14 @@ button.btn-disabled{background:#e5e7eb !important;color:#9ca3af !important;borde
   <div id="v-local-home">
     <div class="pagehead"><h1>本机打印</h1></div>
     <div class="cards">
-      <div class="card entrycard" onclick="localSub('normal')"><div class="label">📄 普通打印</div><div class="value" style="font-size:16px">选择文件快速打印 <span class="arrow">›</span></div></div>
-      <div class="card entrycard" onclick="localSub('priced')"><div class="label">💰 计价打印</div><div class="value" style="font-size:16px">自动计价并打印 <span class="arrow">›</span></div></div>
-      <div class="card entrycard" onclick="switchView('idphoto')"><div class="label">🖼️ 证件排版</div><div class="value" style="font-size:16px">快速制证排版打印 <span class="arrow">›</span></div></div>
+      <div class="card entrycard" onclick="localSub('normal')"><div class="label"><svg class="ico"><use href="#ico-file"/></svg> 普通打印</div><div class="value" style="font-size:16px">选择文件快速打印 <span class="arrow">›</span></div></div>
+      <div class="card entrycard" onclick="localSub('priced')"><div class="label"><svg class="ico"><use href="#ico-dollar"/></svg> 计价打印</div><div class="value" style="font-size:16px">自动计价并打印 <span class="arrow">›</span></div></div>
+      <div class="card entrycard" onclick="switchView('idphoto')"><div class="label"><svg class="ico"><use href="#ico-image"/></svg> 证件排版</div><div class="value" style="font-size:16px">快速制证排版打印 <span class="arrow">›</span></div></div>
     </div>
   </div>
   <!-- 普通 / 计价打印 -->
   <div id="v-local-normal" class="hidden">
-    <div class="backbar"><button onclick="localBack()">← 返回</button><h1 id="l-title">普通打印</h1></div>
+    <div class="backbar"><button onclick="localBack()"><svg class="ico"><use href="#ico-arrow-left"/></svg> 返回</button><h1 id="l-title">普通打印</h1></div>
   <div class="panel">
     <!-- 统一取件区：点击选择 / 拖拽 / Ctrl+V 粘贴截图 -->
     <div id="l-drop" style="border:2px dashed var(--pri);border-radius:12px;padding:28px;text-align:center;cursor:pointer;background:#eff6ff"
@@ -575,14 +615,14 @@ button.btn-disabled{background:#e5e7eb !important;color:#9ca3af !important;borde
     <div class="hint">PDF / 图片 / Word / Excel / PPT 均可（Office 需 full 镜像自动转换）。截图：复制后在本区域按 Ctrl+V，或直接拖入图片。</div>
   </div>
   <div class="panel"><h2>局域网打印机扫描</h2>
-    <div class="row"><button class="ghost" onclick="discover()">🔍 扫描局域网打印机</button><span id="l-disc" class="hint"></span></div>
+    <div class="row"><button class="ghost" onclick="discover()"><svg class="ico"><use href="#ico-search"/></svg> 扫描局域网打印机</button><span id="l-disc" class="hint"></span></div>
     <div id="l-printers" class="mt"></div>
   </div>
   </div>
   <!-- 计价打印（打印机器卡片 + 拖拽计价） -->
   <div id="v-local-priced" class="hidden">
-    <div class="backbar"><button onclick="localBack()">← 返回</button><h1>计价打印</h1><div class="grow"></div>
-      <button class="ghost" onclick="openPriceRecords()">📋 日志记录</button>
+    <div class="backbar"><button onclick="localBack()"><svg class="ico"><use href="#ico-arrow-left"/></svg> 返回</button><h1>计价打印</h1><div class="grow"></div>
+      <button class="ghost" onclick="openPriceRecords()"><svg class="ico"><use href="#ico-clipboard"/></svg> 日志记录</button>
       <button onclick="openPriceMachine()">＋ 添加机器</button>
     </div>
     <div class="hint">把文件拖到某台机器卡片上，按该机器「元/页」自动计价并打印；机器卡片可拖拽排序。</div>
@@ -592,7 +632,7 @@ button.btn-disabled{background:#e5e7eb !important;color:#9ca3af !important;borde
 <div class="view" id="v-idphoto">
   <div class="idp">
     <div class="idp-top">
-      <button class="ghost" onclick="switchView('local')">← 返回</button>
+      <button class="ghost" onclick="switchView('local')"><svg class="ico"><use href="#ico-arrow-left"/></svg> 返回</button>
       <span style="font-weight:700">证件排版</span>
       <div class="grow"></div>
       <button class="ghost" onclick="ipZoomBy(0.9)">−</button>
@@ -647,16 +687,16 @@ button.btn-disabled{background:#e5e7eb !important;color:#9ca3af !important;borde
           <label class="switch"><input type="checkbox" id="ip-mark" checked onchange="ipToggleMark()"><i></i></label>
         </div>
         <div class="frow" id="ip-mark-color-row"><label>角线颜色</label>
-          <button type="button" class="ip-cbtn" onclick="ipPickColor('mark')"><span class="ip-cbtn-swatch" id="ip-mark-swatch" style="background:#999999"></span><span class="ip-cbtn-val" id="ip-mark-val">#999999</span></button>
+          <button type="button" class="ip-cbtn" onclick="ipPickColor('mark')" title="点击选择角线颜色"><span class="ip-cbtn-swatch" id="ip-mark-swatch" style="background:#999999"></span></button>
         </div>
         <div class="frow"><label>裁切虚线</label>
           <label class="switch"><input type="checkbox" id="ip-dash" onchange="ipToggleDash()"><i></i></label>
         </div>
         <div class="frow" id="ip-dash-color-row" style="display:none"><label>虚线颜色</label>
-          <button type="button" class="ip-cbtn" onclick="ipPickColor('dash')"><span class="ip-cbtn-swatch" id="ip-dash-swatch" style="background:#999999"></span><span class="ip-cbtn-val" id="ip-dash-val">#999999</span></button>
+          <button type="button" class="ip-cbtn" onclick="ipPickColor('dash')" title="点击选择虚线颜色"><span class="ip-cbtn-swatch" id="ip-dash-swatch" style="background:#999999"></span></button>
         </div>
         <div class="frow"><label>纸张背景</label>
-          <button type="button" class="ip-cbtn" onclick="ipPickColor('paperbg')"><span class="ip-cbtn-swatch" id="ip-paperbg-swatch" style="background:#ffffff"></span><span class="ip-cbtn-val" id="ip-paperbg-val">#FFFFFF</span></button>
+          <button type="button" class="ip-cbtn" onclick="ipPickColor('paperbg')" title="点击选择纸张背景色"><span class="ip-cbtn-swatch" id="ip-paperbg-swatch" style="background:#ffffff"></span></button>
         </div>
 
         <div class="idp-sec-title" style="margin-top:16px">排版结果</div>
@@ -699,10 +739,10 @@ button.btn-disabled{background:#e5e7eb !important;color:#9ca3af !important;borde
         <input type="file" id="ip-file" accept="image/*" onchange="ipPick(this.files[0])" style="display:none">
 
         <div class="frow" style="margin-top:14px"><label>照片背景</label>
-          <button type="button" class="ip-cbtn" onclick="ipPickColor('photobg')"><span class="ip-cbtn-swatch" id="ip-photobg-swatch" style="background:repeating-conic-gradient(#e5e7eb 0 25%,#fff 0 50%) 0 0/8px 8px"></span><span class="ip-cbtn-val" id="ip-photobg-val">原图</span></button>
+          <button type="button" class="ip-cbtn" onclick="ipPickColor('photobg')" title="点击选择照片背景色（透明=原图）"><span class="ip-cbtn-swatch" id="ip-photobg-swatch" style="background:repeating-conic-gradient(#e5e7eb 0 25%,#fff 0 50%) 0 0/8px 8px"></span></button>
         </div>
         <div class="frow" style="margin-top:8px"><label>一键换背景</label></div>
-        <button type="button" class="ip-aibg-btn" id="ip-aibg-btn" onclick="ipAiBg()">🤖 AI 智能抠图换背景</button>
+        <button type="button" class="ip-aibg-btn" id="ip-aibg-btn" onclick="ipAiBg()">AI 智能抠图换背景</button>
         <div class="ip-aibg-progress" id="ip-aibg-progress" style="display:none">
           <div class="ip-aibg-bar"><i id="ip-aibg-fill"></i></div>
           <span class="ip-aibg-text" id="ip-aibg-text">处理中…</span>
@@ -731,7 +771,7 @@ button.btn-disabled{background:#e5e7eb !important;color:#9ca3af !important;borde
           </div>
         </div>
         <div class="ip-crop-foot">
-          <button class="ghost" onclick="ipCropReimport()">↻ 重新导入</button>
+          <button class="ghost" onclick="ipCropReimport()"><svg class="ico"><use href="#ico-refresh"/></svg> 重新导入</button>
           <div class="grow"></div>
           <button class="ghost" onclick="ipCropCancel()">取消</button>
           <button onclick="ipCropApply()">确定</button>
@@ -758,6 +798,12 @@ button.btn-disabled{background:#e5e7eb !important;color:#9ca3af !important;borde
         <div class="ip-cp-presets" id="ip-cp-presets"></div>
         <div class="ip-cp-bottom">
           <div class="ip-cp-preview" id="ip-cp-preview" title="预览"><i id="ip-cp-preview-fill"></i></div>
+          <div class="ip-cp-hex-row">
+            <input type="text" id="ip-cp-hex" class="ip-cp-hex" maxlength="7" spellcheck="false" autocomplete="off" title="色值（支持手动输入 #RRGGBB）">
+            <label class="ip-cp-alpha-label">透明</label>
+            <input type="number" id="ip-cp-alpha-num" class="ip-cp-alpha-num" min="0" max="100" step="1" title="透明度 0~100">
+            <span class="ip-cp-alpha-unit">%</span>
+          </div>
           <div class="grow"></div>
           <button type="button" class="ip-cp-clear" onclick="ipCpClear()">清空</button>
           <button type="button" class="ip-cp-ok" onclick="ipCpConfirm()">确定</button>
@@ -804,7 +850,7 @@ button.btn-disabled{background:#e5e7eb !important;color:#9ca3af !important;borde
     <!-- 未开店空状态 -->
     <div class="panel hidden" id="shop-empty">
       <div class="empty-box">
-        <div style="font-size:40px">🏪</div>
+        <div style="font-size:40px"><svg class="ico"><use href="#ico-store"/></svg></div>
         <div class="hint" style="margin:12px 0 16px">请配置自助打印服务</div>
         <button onclick="shopTab('config')">我要开店</button>
       </div>
@@ -876,7 +922,7 @@ button.btn-disabled{background:#e5e7eb !important;color:#9ca3af !important;borde
         <input type="text" id="sc-province" style="width:110px" placeholder="省/直辖市（必填）">
         <input type="text" id="sc-city" style="width:110px" placeholder="市（必填）">
         <input type="text" id="sc-area" style="width:110px" placeholder="区县（必填）">
-        <button class="ghost" onclick="openMapPicker()">📍 地图选点</button>
+        <button class="ghost" onclick="openMapPicker()"><svg class="ico"><use href="#ico-map-pin"/></svg> 地图选点</button>
         <input type="hidden" id="sc-lng"><input type="hidden" id="sc-lat">
       </div>
       <div class="row mt">
@@ -958,7 +1004,7 @@ button.btn-disabled{background:#e5e7eb !important;color:#9ca3af !important;borde
 <!-- 打印机管理 -->
 <div class="view" id="v-printers">
   <div class="pagehead"><h1>打印机管理</h1>
-    <div class="row"><button class="ghost" onclick="refreshPrinterStatus()">📡 检测在线状态</button><button class="ghost" onclick="discoverAndSave()">🔍 扫描并保存局域网打印机</button><button onclick="addPrinter()">＋ 手动添加</button></div>
+    <div class="row"><button class="ghost" onclick="refreshPrinterStatus()"><svg class="ico"><use href="#ico-refresh"/></svg> 检测在线状态</button><button class="ghost" onclick="discoverAndSave()"><svg class="ico"><use href="#ico-search"/></svg> 扫描并保存局域网打印机</button><button onclick="addPrinter()">＋ 手动添加</button></div>
   </div>
   <div class="panel"><h2>已保存打印机</h2>
     <div style="overflow-x:auto"><table><thead><tr><th>名称 / 型号</th><th>IP</th><th>端口</th><th>协议</th><th>在线状态</th><th>启用</th><th>备注</th><th>操作</th></tr></thead><tbody id="p-list"></tbody></table></div>
@@ -1188,7 +1234,7 @@ function drawLineChart(st){
 function drawBarChart(id, items, color){
   const P=prepCv(id,260); if(!P)return;
   const {cv,ctx,W,H}=P;
-  const padL=34,padR=10,padT=10,padB=40;
+  const padL=34,padR=10,padT=28,padB=28;
   const data=items||[];
   if(!data.length){
     ctx.fillStyle='#9ca3af'; ctx.font='13px sans-serif'; ctx.textAlign='center';
@@ -1197,18 +1243,35 @@ function drawBarChart(id, items, color){
   }
   const max=niceMax(Math.max(1,...data.map(o=>o.count)));
   drawGrid(ctx,W,H,padL,padT,padB,padR,max);
-  const bw=Math.min(46,(W-padL-padR)/data.length*0.6);
   const gap=(W-padL-padR)/data.length;
+  const bw=Math.min(46,gap*0.6);   // 参考原版 barWidth: 60%
   const bars=data.map((o,i)=>{
     const cx=padL+gap*i+gap/2;
     const bh=(H-padT-padB)*(o.count/max);
-    const g=ctx.createLinearGradient(0,H-padB-bh,0,H-padB);
-    g.addColorStop(0,color); g.addColorStop(1,color+'99');
-    ctx.fillStyle=g; ctx.fillRect(cx-bw/2,H-padB-bh,bw,bh);
-    ctx.fillStyle='#6b7280'; ctx.font='11px sans-serif'; ctx.textAlign='center';
-    const label=o.name.length>6?o.name.slice(0,6)+'…':o.name;
-    ctx.save(); ctx.translate(cx,H-padB+8); ctx.rotate(-Math.PI/6);
-    ctx.fillText(label,0,0); ctx.restore();
+    const x=cx-bw/2, y=H-padB-bh;
+    const r=Math.min(4,bw/2);       // 顶部圆角（原版 borderRadius [4,4,0,0]）
+    ctx.save();
+    ctx.shadowColor='rgba(0,0,0,0.1)'; ctx.shadowBlur=4; ctx.shadowOffsetY=2; // 原版阴影
+    const g=ctx.createLinearGradient(0,y,0,H-padB);
+    g.addColorStop(0,color); g.addColorStop(1,color+'cc');
+    ctx.fillStyle=g;
+    ctx.beginPath();
+    ctx.moveTo(x,y+r);
+    ctx.arcTo(x,y,x+r,y,r);
+    ctx.lineTo(x+bw-r,y);
+    ctx.arcTo(x+bw,y,x+bw,y+r,r);
+    ctx.lineTo(x+bw,H-padB);
+    ctx.lineTo(x,H-padB);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+    // 顶部数值（原版 label position: top）
+    ctx.fillStyle='#555'; ctx.font='11px sans-serif'; ctx.textAlign='center';
+    ctx.fillText(String(o.count), cx, y-6);
+    // X 轴标签：水平不倾斜（原版 rotate: 0）；超 12 字截断
+    ctx.fillStyle='#6b7280'; ctx.font='11px sans-serif';
+    const label=o.name.length>12?o.name.slice(0,10)+'…':o.name;
+    ctx.fillText(label, cx, H-padB+16);
     return {cx,bw,bh,name:o.name,count:o.count};
   });
   bindTip(cv,(mx,my)=>{
@@ -1222,9 +1285,10 @@ function drawBarChart(id, items, color){
 }
 function renderStats(st){
   window.__lastStats=st;
+  const pri=getComputedStyle(document.documentElement).getPropertyValue('--pri').trim()||'#2563eb';
   drawLineChart(st);
-  drawBarChart('h-printer-cv', st.printer_usage||[], '#2563eb');
-  drawBarChart('h-method-cv', st.methods||[], '#16a34a');
+  drawBarChart('h-printer-cv', st.printer_usage||[], pri);
+  drawBarChart('h-method-cv', st.methods||[], pri);
 }
 function downloadChart(id, name){
   const cv=$(id); if(!cv)return;
@@ -1616,7 +1680,7 @@ function cssEsc(s){ return String(s).replace(/"/g,'\\"'); }
 /* 侧边栏 & 声音提示 */
 $('side-toggle').onclick=()=>document.body.classList.toggle('side-hidden');
 let soundOn = localStorage.getItem('printbox_sound')==='1';
-function renderSound(){ $('sound-toggle').textContent = soundOn?'🔔 声音提示：开':'🔕 声音提示：关'; }
+function renderSound(){ $('sound-toggle').innerHTML = '<svg class="ico"><use href="#ico-volume"/></svg> 声音提示：'+(soundOn?'开':'关'); }
 $('sound-toggle').onclick=()=>{ soundOn=!soundOn; localStorage.setItem('printbox_sound',soundOn?'1':'0'); renderSound(); if(soundOn)beep(); };
 renderSound();
 function beep(){
@@ -2659,13 +2723,32 @@ const ip = {img:null, rotImg:null, originalImg:null, rot:false, land:false, zoom
 // 裁剪状态（拖拽裁剪框按比例缩放 + 拖拽图片平移 + 重新导入）
 const ipCrop = {src:null, ratio:1, imgX:0, imgY:0, imgW:0, imgH:0, box:{x:0,y:0,w:0,h:0}, drag:null, sx:0, sy:0, startBox:null, startImg:null};
 
-// 颜色状态（替代原生 color input，统一由取色器管理）
-const ipColors = { mark:'#999999', dash:'#999999', paperbg:'#FFFFFF', photobg:'' };
+// 颜色状态（替代原生 color input，统一由取色器管理；hex + alpha 透明度）
+const ipColors = {
+  mark:{hex:'#999999', a:1},
+  dash:{hex:'#999999', a:1},
+  paperbg:{hex:'#FFFFFF', a:1},
+  photobg:{hex:'', a:0}   // 空=原图（不换底色）
+};
 // 取色器预设色（合并背景色表，去掉"原图"空值）
 // 取色器预设色（合并背景色表，去掉"原图"空值；保留 name/desc 用于悬浮提示）
 const IP_PRESETS = IP_BGCOLORS.filter(b=>b.v);
 // 取色器状态
 const ipCp = { target:null, hue:0, sat:100, val:100, alpha:1, value:'#FFFFFF' };
+
+// hex → rgba 字符串（透明度 0~1）
+function ipHexRgba(hex, a){
+  if(a>=1) return hex;
+  const r=parseInt(hex.slice(1,3),16), g=parseInt(hex.slice(3,5),16), b=parseInt(hex.slice(5,7),16);
+  return `rgba(${r},${g},${b},${a})`;
+}
+// 返回可用于 canvas/CSS 的颜色字符串；photobg 透明(alpha<=0)=空串(原图)
+function ipColorCSS(key){
+  const c=ipColors[key]; if(!c || !c.hex) return '';
+  if(c.a<=0) return key==='photobg' ? '' : 'transparent';
+  return ipHexRgba(c.hex, c.a);
+}
+function ipColorHex(key){ const c=ipColors[key]; return c?c.hex:''; }
 
 // 初始化规格下拉（背景色改为取色器，不再用 select）
 (function(){
@@ -2709,22 +2792,22 @@ function ipToggleDash(){
 }
 
 // ---- 颜色按钮 & 取色器 ----
-function ipUpdateColorBtn(key, hex){
-  const sw=$('ip-'+key+'-swatch'), val=$('ip-'+key+'-val');
-  if(hex){
-    sw.style.background=hex;
-    val.textContent=hex.toUpperCase();
-    if(key==='photobg') val.textContent=hex.toUpperCase();
+function ipUpdateColorBtn(key){
+  const sw=$('ip-'+key+'-swatch'); if(!sw) return;
+  const c=ipColors[key];
+  const checker='repeating-conic-gradient(#e5e7eb 0 25%, #fff 0 50%) 0 0/10px 10px';
+  if(c && c.hex && c.a>0){
+    const col=ipHexRgba(c.hex, c.a);
+    sw.style.background=`linear-gradient(${col},${col}), ${checker}`;
   }else{
-    sw.style.background='repeating-conic-gradient(#e5e7eb 0 25%,#fff 0 50%) 0 0/8px 8px';
-    val.textContent = key==='photobg' ? '原图' : '无';
+    sw.style.background=checker; // 透明/原图 → 棋盘格
   }
 }
 function ipRefreshColorBtns(){
-  ipUpdateColorBtn('mark', ipColors.mark);
-  ipUpdateColorBtn('dash', ipColors.dash);
-  ipUpdateColorBtn('paperbg', ipColors.paperbg);
-  ipUpdateColorBtn('photobg', ipColors.photobg);
+  ipUpdateColorBtn('mark');
+  ipUpdateColorBtn('dash');
+  ipUpdateColorBtn('paperbg');
+  ipUpdateColorBtn('photobg');
 }
 function ipHexToHsv(hex){
   const r=parseInt(hex.slice(1,3),16)/255, g=parseInt(hex.slice(3,5),16)/255, b=parseInt(hex.slice(5,7),16)/255;
@@ -2749,9 +2832,9 @@ function ipHsvToHex(h,s,v){
 function ipPickColor(key){
   ipCp.target=key;
   const cur=ipColors[key];
-  if(cur){
-    const {h,s,v}=ipHexToHsv(cur);
-    ipCp.hue=h; ipCp.sat=s; ipCp.val=v; ipCp.alpha=1; ipCp.value=cur;
+  if(cur && cur.hex){
+    const {h,s,v}=ipHexToHsv(cur.hex);
+    ipCp.hue=h; ipCp.sat=s; ipCp.val=v; ipCp.alpha=cur.a; ipCp.value=cur.hex;
   }else{
     // 空值（原图/无）→ 清空状态
     ipCp.hue=0; ipCp.sat=0; ipCp.val=100; ipCp.alpha=0; ipCp.value='';
@@ -2763,10 +2846,14 @@ function ipPickColor(key){
 function ipCpCancel(){ $('ip-cp-modal').style.display='none'; ipCp.target=null; }
 function ipCpConfirm(){
   if(ipCp.target){
-    ipColors[ipCp.target] = ipCp.value; // 空串=清空（原图/无）
+    // 空串或透明度为 0（photobg）→ 清空/原图
+    const hex = ipCp.value || '';
+    const a = (hex==='') ? 0 : ipCp.alpha;
+    ipColors[ipCp.target] = {hex, a};
     ipRefreshColorBtns();
-    if(ipCp.target==='photobg' && ipCp.value && ip.cutout){
-      ipApplyBg(ipCp.value); // 已有抠图缓存：直接换背景呈现，无需重复 AI 抠图
+    const bg = ipColorCSS('photobg');
+    if(ipCp.target==='photobg' && bg && ip.cutout){
+      ipApplyBg(bg); // 已有抠图缓存：直接换背景呈现，无需重复 AI 抠图
     }else{
       ipRender();
     }
@@ -2783,7 +2870,7 @@ function ipCpSetPreset(v){
   ipCpRenderPresets(); ipCpRender();
 }
 function ipCpUpdateHex(){
-  ipCp.value = ipCp.alpha<=0 ? '' : ipHsvToHex(ipCp.hue, ipCp.sat, ipCp.val);
+  ipCp.value = ipHsvToHex(ipCp.hue, ipCp.sat, ipCp.val);
 }
 function ipCpRenderPresets(){
   const wrap=$('ip-cp-presets');
@@ -2810,6 +2897,10 @@ function ipCpRender(){
   // 预览小窗：棋盘格背景透出透明度（有透明度时可见黑白方格）
   const pv=$('ip-cp-preview-fill');
   if(pv) pv.style.background = ipCp.alpha>0 ? `hsla(${ipCp.hue}, ${ipCp.sat}%, ${ipCp.val}%, ${ipCp.alpha})` : 'transparent';
+  // 色值 / 透明度输入框（取色器内显示，支持手动输入）
+  const hexInput=$('ip-cp-hex'), alphaNum=$('ip-cp-alpha-num');
+  if(hexInput && document.activeElement!==hexInput) hexInput.value = ipCp.value || '';
+  if(alphaNum && document.activeElement!==alphaNum) alphaNum.value = Math.round(ipCp.alpha*100);
 }
 // 取色器交互（SV / 色相 / 透明度条拖拽）
 function ipCpBind(){
@@ -2823,9 +2914,30 @@ function ipCpBind(){
     const up=()=>{ window.removeEventListener('mousemove', move); window.removeEventListener('mouseup', up); };
     el.addEventListener('mousedown', e=>{ e.preventDefault(); fn(e); window.addEventListener('mousemove', move); window.addEventListener('mouseup', up); });
   }
-  drag(sv, e=>{ const p=pos(e,sv); ipCp.sat=p.x*100; ipCp.val=(1-p.y)*100; ipCp.alpha=1; ipCpUpdateHex(); ipCpRender(); ipCpRenderPresets(); });
+  drag(sv, e=>{ const p=pos(e,sv); ipCp.sat=p.x*100; ipCp.val=(1-p.y)*100; ipCpUpdateHex(); ipCpRender(); ipCpRenderPresets(); });
   drag(hue, e=>{ const p=pos(e,hue); ipCp.hue=p.y*360; ipCpUpdateHex(); ipCpRender(); ipCpRenderPresets(); });
-  drag(alpha, e=>{ const p=pos(e,alpha); ipCp.alpha=p.x; ipCpUpdateHex(); ipCpRender(); ipCpRenderPresets(); });
+  drag(alpha, e=>{ const p=pos(e,alpha); ipCp.alpha=p.x; ipCpRender(); ipCpRenderPresets(); });
+  // 色值手动输入（取色器内）
+  const hexInput=$('ip-cp-hex'), alphaNum=$('ip-cp-alpha-num');
+  hexInput.addEventListener('input', ()=>{
+    let v=hexInput.value.trim();
+    if(v && v[0]!=='#') v='#'+v;
+    if(/^#[0-9a-fA-F]{6}$/.test(v)){
+      ipCp.value=v.toUpperCase();
+      const {h,s,val}=ipHexToHsv(v);
+      ipCp.hue=h; ipCp.sat=s; ipCp.val=val;
+      ipCpRenderPresets(); ipCpRender();
+    }
+  });
+  hexInput.addEventListener('blur', ()=>{ ipCpRender(); }); // 失焦恢复为当前合法色值
+  hexInput.addEventListener('keydown', e=>{ if(e.key==='Enter') ipCpConfirm(); });
+  alphaNum.addEventListener('input', ()=>{
+    let v=parseInt(alphaNum.value,10);
+    if(isNaN(v)) v=100;
+    v=Math.min(100, Math.max(0, v));
+    ipCp.alpha=v/100;
+    ipCpRender(); ipCpRenderPresets();
+  });
 }
 ipCpBind();
 
@@ -2886,7 +2998,7 @@ function ipChromaCutout(img){
 
 async function ipAiBg(){
   if(!ip.img){ toast('请先上传照片','error'); return; }
-  const bg=ipColors.photobg;
+  const bg=ipColorCSS('photobg');
   if(!bg){ toast('请选择背景色','error'); return; }
 
   const btn=$('ip-aibg-btn'), prog=$('ip-aibg-progress'), fill=$('ip-aibg-fill'), txt=$('ip-aibg-text');
@@ -3000,9 +3112,9 @@ function ipBuildRot(){
 }
 // 绘制排版到指定 canvas（导出/打印用；编辑视图已改为 DOM 模板化）
 function ipPaint(ctx, cv, L){
-  const paperBg=ipColors.paperbg||'#ffffff';
+  const paperBg=ipColorCSS('paperbg')||'#ffffff';
   ctx.fillStyle=paperBg; ctx.fillRect(0,0,cv.width,cv.height);
-  const bg=ipColors.photobg;            // 照片背景色（换底），空=原图
+  const bg=ipColorCSS('photobg');            // 照片背景色（换底），空=原图
   const pscale=(+$('ip-pzoom').value||100)/100;   // 1~2
   const offx=+$('ip-offx').value||0, offy=+$('ip-offy').value||0;  // -50~50
   const totalW=L.cols*L.cw+(L.cols-1)*L.gp, totalH=L.rows*L.ch+(L.rows-1)*L.gp;
@@ -3023,13 +3135,13 @@ function ipPaint(ctx, cv, L){
     }
     ctx.restore();
     if($('ip-dash').checked){ // 裁切虚线（每张照片格子）
-      ctx.strokeStyle=ipColors.dash; ctx.lineWidth=Math.max(1,L.k/300);
+      ctx.strokeStyle=ipColorCSS('dash'); ctx.lineWidth=Math.max(1,L.k/300);
       ctx.setLineDash([4,3]); ctx.strokeRect(gx,gy,L.cw,L.ch); ctx.setLineDash([]);
     }
   }
   // 裁切角线：整体排版区域 4 个角（向外延伸）
   if($('ip-mark').checked){
-    ctx.strokeStyle=ipColors.mark; ctx.lineWidth=Math.max(1,L.k/150);
+    ctx.strokeStyle=ipColorCSS('mark'); ctx.lineWidth=Math.max(1,L.k/150);
     const len=Math.round(2*L.k);
     [[L.ox,L.oy,1,1],[L.ox+totalW,L.oy,-1,1],[L.ox,L.oy+totalH,1,-1],[L.ox+totalW,L.oy+totalH,-1,-1]].forEach(([px,py,dx,dy])=>{
       ctx.beginPath(); ctx.moveTo(px,py); ctx.lineTo(px+dx*len,py); ctx.stroke();
@@ -3045,7 +3157,7 @@ function ipRender(){
   const pw=L.wmm*scale, ph=L.hmm*scale;
   const card=$('ip-paper-card');
   card.style.width=pw+'px'; card.style.height=ph+'px';
-  card.style.background=ipColors.paperbg||'#ffffff';
+  card.style.background=ipColorCSS('paperbg')||'#ffffff';
   // 纸张平移（左上角对齐 panX/panY，transform-origin 0 0）
   $('ip-paper-wrapper').style.transform=`translate(${ip.panX}px,${ip.panY}px)`;
   // 照片格子（模板遮罩）+ 角线
@@ -3108,7 +3220,7 @@ function ipBuildCropMarks(L, scale){
   const U=L.cols*cellW+(L.cols-1)*gap;
   const V=L.rows*cellH+(L.rows-1)*gap;
   const q=(pw-U)/2, K=(ph-V)/2;
-  const H=8, color=ipColors.mark||'#909399';
+  const H=8, color=ipColorCSS('mark')||'#909399';
   const frag=document.createDocumentFragment();
   [[q,K],[q+U,K],[q,K+V],[q+U,K+V]].forEach(([x,y],idx)=>{
     const isLeft=idx===0||idx===2, isTop=idx===0||idx===1;
@@ -3208,7 +3320,7 @@ function ipThumb(L){
   // 在缩略图内绘制纸张预览 + 照片格子（无照片也显示纸张布局）
   const s=Math.min((w-12)/L.wmm,(h-12)/L.hmm);
   const pw=L.wmm*s, ph=L.hmm*s, x=(w-pw)/2, y=(h-ph)/2;
-  ctx.fillStyle=ipColors.paperbg||'#fff';
+  ctx.fillStyle=ipColorCSS('paperbg')||'#fff';
   ctx.fillRect(x,y,pw,ph); ctx.strokeStyle='#999'; ctx.strokeRect(x,y,pw,ph);
   // 照片格子（按实际行列）
   const cw=(L.cw/L.k)*s, ch=(L.ch/L.k)*s;   // 格子 mm→缩略图 px
