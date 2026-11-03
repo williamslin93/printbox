@@ -5,6 +5,7 @@ package router
 import (
 	"io"
 	"net/http"
+	"os"
 	"strconv"
 
 	"github.com/gin-gonic/gin"
@@ -466,6 +467,24 @@ func New(cfg *config.Config, svc *service.Service) *gin.Engine {
 			return
 		}
 		c.JSON(http.StatusOK, gin.H{"code": 0})
+	})
+
+	// 订单原文件下载（需 X-Server-Token，返回落盘文件，原始文件名回填 Content-Disposition）。
+	adminGroup.GET("/api/orders/:id/download", func(c *gin.Context) {
+		job, err := svc.GetOrder(c.Param("id"))
+		if err != nil || job == nil {
+			c.JSON(http.StatusNotFound, gin.H{"error": "订单不存在"})
+			return
+		}
+		if job.FilePath == "" {
+			c.JSON(http.StatusNotFound, gin.H{"error": "该订单无文件"})
+			return
+		}
+		if _, err := os.Stat(job.FilePath); err != nil {
+			c.JSON(http.StatusNotFound, gin.H{"error": "文件不存在或已被清理"})
+			return
+		}
+		c.FileAttachment(job.FilePath, job.Filename)
 	})
 
 	adminGroup.GET("/api/devices", func(c *gin.Context) {

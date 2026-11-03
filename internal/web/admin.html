@@ -1684,7 +1684,7 @@ const stTag = s => ({pending:'待审核',printed:'已打印',failed:'失败',rej
 async function loadOrders(){
   const list=(await api('/api/queue?status='+encodeURIComponent(queueStatus)+'&pay_status='+encodeURIComponent($('o-payfilter').value))).data||[];
   $('o-list').innerHTML=list.map(o=>{
-    let ops='';
+    let ops=`<button class="ghost" onclick="downloadOrder('${o.id}','${escAttr(o.filename||'download')}')">下载</button>`;
     // 支付按钮：已确认后不再显示操作
     if(o.pay_status==='unpaid') ops+=`<button class="ghost" onclick="payOp('${o.id}','paid')">标记已付</button>`;
     else if(o.pay_status==='paid') ops+=`<button class="ghost" onclick="payOp('${o.id}','confirm')">确认到账</button>`;
@@ -1724,6 +1724,30 @@ async function remarkOp(id){
   if(v===null)return;
   await api('/api/orders/'+id+'/remark',{method:'POST',body:'remark='+encodeURIComponent(v)});
   loadOrders();
+}
+async function downloadOrder(id,fallback){
+  let resp;
+  try{
+    resp=await fetch('/api/orders/'+id+'/download',{headers:{'X-Server-Token':getToken()}});
+  }catch(e){ alert('下载失败'); return; }
+  if(!resp.ok){
+    let msg='下载失败';
+    try{ const j=await resp.json(); msg=j.error||msg; }catch(e){}
+    alert(msg);
+    return;
+  }
+  const blob=await resp.blob();
+  let name=fallback||'download';
+  const cd=resp.headers.get('Content-Disposition')||'';
+  const m=cd.match(/filename\*=UTF-8''([^;]+)/i)||cd.match(/filename="?([^";]+)"?/i);
+  if(m){ try{ name=decodeURIComponent(m[1]); }catch(e){ name=m[1]; } }
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);
+  a.download=name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(()=>URL.revokeObjectURL(a.href),1000);
 }
 async function exportCSV(){
   const list=(await api('/api/queue')).data||[];
