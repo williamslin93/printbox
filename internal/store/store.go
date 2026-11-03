@@ -481,7 +481,8 @@ type ShopInfo struct {
 	Phone   string `json:"phone"`     // 客服电话
 	Wechat  string `json:"wechat"`    // 客服微信
 	Logo    string `json:"logo"`      // 店招 logo
-	Banner  []string `json:"banner"`  // 店招广告图
+	Qr      string `json:"qr"`        // 店铺二维码
+	Banner  []string `json:"banner"`  // 店招轮播广告图（最多10张）
 	Open    bool   `json:"open"`      // 是否营业
 	Notice  string `json:"notice"`    // 店铺公告
 

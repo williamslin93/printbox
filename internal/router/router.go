@@ -586,6 +586,12 @@ func New(cfg *config.Config, svc *service.Service) *gin.Engine {
 		c.JSON(http.StatusOK, gin.H{"code": 0, "data": gin.H{"shop": info, "machines": machines, "overview": ov, "papers": svc.ListPaperSpecs()}})
 	})
 
+	// 查询指定打印机支持的纸张（IPP Get-Printer-Attributes，失败回退内置表）
+	adminGroup.GET("/api/shop/printer-papers", func(c *gin.Context) {
+		papers, source := svc.PrinterPapers(c.Query("printer"))
+		c.JSON(http.StatusOK, gin.H{"code": 0, "data": gin.H{"papers": papers, "source": source}})
+	})
+
 	adminGroup.GET("/api/shop/overview", func(c *gin.Context) {
 		ov, err := svc.ShopOverview()
 		if err != nil {

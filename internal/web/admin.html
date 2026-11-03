@@ -63,14 +63,27 @@ pre{background:#0f172a;color:#e2e8f0;padding:14px;border-radius:10px;overflow-x:
 .red{color:var(--danger)}
 .empty-box{text-align:center;padding:40px 20px}
 .ptable th,.ptable td{padding:6px 8px;text-align:left;border-bottom:1px solid var(--border);vertical-align:middle;white-space:nowrap}
-.ptable td.pcell{display:flex;align-items:center;gap:4px;min-width:160px;border-bottom:none}
-.ptable td.pcell .hint{margin:0}
+.ptable td.pcell{white-space:nowrap}
+.pgrp{display:inline-flex;align-items:center;gap:4px}
+.pgrp .num{width:70px;color:var(--pri);font-weight:600}
 .mini-switch{position:relative;display:inline-block;width:30px;height:17px;flex-shrink:0}
 .mini-switch input{opacity:0;width:0;height:0}
 .mini-switch i{position:absolute;cursor:pointer;inset:0;background:#d1d5db;border-radius:17px;transition:.2s}
 .mini-switch i:before{content:"";position:absolute;width:13px;height:13px;left:2px;top:2px;background:#fff;border-radius:50%;transition:.2s}
 .mini-switch input:checked+i{background:var(--pri)}
 .mini-switch input:checked+i:before{transform:translateX(13px)}
+/* 店招广告上传（仿原版：标识/二维码/轮播广告） */
+.sc-upwrap{display:flex;flex-direction:column;gap:6px}
+.sc-uplabel{font-size:13px;color:var(--muted)}
+.sc-upbox{position:relative;width:76px;height:76px;border:1px solid var(--border);border-radius:8px;display:flex;align-items:center;justify-content:center;cursor:pointer;overflow:visible;background:#fafafa}
+.sc-upbox.add{background:#fff;border-style:dashed;font-size:26px;color:#9ca3af}
+.sc-upbox img{width:100%;height:100%;object-fit:cover;border-radius:8px}
+.sc-del{position:absolute;right:-6px;bottom:-6px;width:18px;height:18px;border-radius:50%;background:var(--danger);color:#fff;font-size:11px;line-height:18px;text-align:center;cursor:pointer;z-index:2;font-style:normal}
+.sc-banner-list{display:flex;gap:10px;flex-wrap:wrap;min-height:80px}
+.sc-banner-list .sc-upbox{cursor:grab}
+tr.dragging{opacity:.4}
+tr.drag-over td{border-top:2px solid var(--pri)}
+.drag-handle{cursor:grab;color:#9ca3af;user-select:none;letter-spacing:-1px}
 
 /* 侧边栏收缩 */
 body.side-hidden aside{display:none}
@@ -834,15 +847,38 @@ button.btn-disabled{background:#e5e7eb !important;color:#9ca3af !important;borde
         <label>客服微信</label><input type="text" id="sc-wechat" style="width:150px" placeholder="选填">
       </div>
       <div class="row mt">
-        <label>省份</label><input type="text" id="sc-province" style="width:110px" placeholder="必填">
-        <label>城市</label><input type="text" id="sc-city" style="width:110px" placeholder="必填">
-        <label>区县</label><input type="text" id="sc-area" style="width:110px" placeholder="必填">
-        <label>经度</label><input type="text" id="sc-lng" style="width:110px" placeholder="选填">
-        <label>纬度</label><input type="text" id="sc-lat" style="width:110px" placeholder="选填">
+        <label>店铺地址</label>
+        <input type="text" id="sc-province" style="width:110px" placeholder="省/直辖市（必填）">
+        <input type="text" id="sc-city" style="width:110px" placeholder="市（必填）">
+        <input type="text" id="sc-area" style="width:110px" placeholder="区县（必填）">
+        <button class="ghost" onclick="openMapPicker()">📍 地图选点</button>
+        <input type="hidden" id="sc-lng"><input type="hidden" id="sc-lat">
       </div>
       <div class="row mt">
-        <label>详细地址</label><input type="text" id="sc-address" style="flex:1" placeholder="选填">
+        <label></label><input type="text" id="sc-address" style="flex:1" placeholder="详细地址（街道/门牌/小区等）">
       </div>
+    </div>
+
+    <div class="panel">
+      <h2>店招广告</h2>
+      <div style="display:flex;gap:36px;align-items:flex-start;flex-wrap:wrap">
+        <div class="sc-upwrap">
+          <div class="sc-uplabel">标识</div>
+          <div id="sc-logo-box"></div>
+        </div>
+        <div class="sc-upwrap">
+          <div class="sc-uplabel">二维码</div>
+          <div id="sc-qr-box"></div>
+        </div>
+        <div class="sc-upwrap" style="flex:1;min-width:320px">
+          <div style="display:flex;justify-content:space-between;align-items:center">
+            <div class="sc-uplabel">轮播广告</div>
+            <span class="hint">可拖拽排序，最多 <span class="red">10</span> 张</span>
+          </div>
+          <div id="sc-banner-list" class="sc-banner-list"></div>
+        </div>
+      </div>
+      <input type="file" id="sc-img-file" accept="image/*" class="hidden" onchange="uploadShopImg()">
     </div>
 
     <div class="panel">
@@ -851,13 +887,14 @@ button.btn-disabled{background:#e5e7eb !important;color:#9ca3af !important;borde
         <label>开关</label>
         <label class="switch"><input type="checkbox" id="sc-doc-status" onchange="docStatusChanged()"><i></i></label>
         <label>文档打印机</label>
-        <select id="sc-doc-printer" style="width:220px" onchange="docStatusChanged()"><option value="">请选择文档打印机</option></select>
+        <select id="sc-doc-printer" style="width:260px" onchange="onPrinterChange('doc')"><option value="">请选择文档打印机</option></select>
       </div>
       <div id="sc-doc-paper-box" class="mt hidden">
         <div style="overflow-x:auto"><table class="ptable">
-          <thead><tr><th>选择</th><th>自定纸张名称</th><th>系统纸张名称</th><th>尺寸</th><th>黑白单面</th><th>黑白双面</th><th>彩色单面</th><th>彩色双面</th></tr></thead>
+          <thead><tr><th><input type="checkbox" onchange="toggleAllPapers('doc',this.checked)"> 全选</th><th>拖拽</th><th>自定纸张名称</th><th>系统纸张名称</th><th>尺寸</th><th>黑白单面</th><th>黑白双面</th><th>彩色单面</th><th>彩色双面</th></tr></thead>
           <tbody id="sc-doc-paper"></tbody>
         </table></div>
+        <div class="hint" id="sc-doc-paper-src" style="margin-top:6px"></div>
       </div>
     </div>
 
@@ -867,13 +904,14 @@ button.btn-disabled{background:#e5e7eb !important;color:#9ca3af !important;borde
         <label>开关</label>
         <label class="switch"><input type="checkbox" id="sc-photo-status" onchange="photoStatusChanged()"><i></i></label>
         <label>照片打印机</label>
-        <select id="sc-photo-printer" style="width:220px" onchange="photoStatusChanged()"><option value="">请选择照片打印机</option></select>
+        <select id="sc-photo-printer" style="width:260px" onchange="onPrinterChange('photo')"><option value="">请选择照片打印机</option></select>
       </div>
       <div id="sc-photo-paper-box" class="mt hidden">
         <div style="overflow-x:auto"><table class="ptable">
-          <thead><tr><th>选择</th><th>自定纸张名称</th><th>系统纸张名称</th><th>尺寸</th><th>彩色</th></tr></thead>
+          <thead><tr><th><input type="checkbox" onchange="toggleAllPapers('photo',this.checked)"> 全选</th><th>拖拽</th><th>自定纸张名称</th><th>系统纸张名称</th><th>尺寸</th><th>彩色</th></tr></thead>
           <tbody id="sc-photo-paper"></tbody>
         </table></div>
+        <div class="hint" id="sc-photo-paper-src" style="margin-top:6px"></div>
       </div>
     </div>
 
@@ -883,16 +921,6 @@ button.btn-disabled{background:#e5e7eb !important;color:#9ca3af !important;borde
         <label>开关</label>
         <label class="switch"><input type="checkbox" id="sc-audit"><i></i></label>
         <span class="hint" style="margin:0">开启后，请在订单明细中点击【打印】按钮后才会执行打印。</span>
-      </div>
-    </div>
-
-    <div class="panel">
-      <h2>店招广告</h2>
-      <div class="row">
-        <label>店招 Logo</label><input type="file" id="sc-logo-file" accept="image/*" onchange="uploadShopImg('logo')">
-        <img id="sc-logo-img" class="hidden" style="width:56px;height:56px;object-fit:contain;border:1px solid var(--border);border-radius:6px">
-        <label>店招广告图</label><input type="file" id="sc-banner-file" accept="image/*" onchange="uploadShopImg('banner')">
-        <span id="sc-banner-imgs" class="row"></span>
       </div>
     </div>
 
@@ -1888,17 +1916,138 @@ function renderShopConfig(){
   $('sc-doc-status').checked=(s.doc_status===1);
   $('sc-photo-status').checked=(s.photo_status===1);
   $('sc-audit').checked=(s.audit_status===1);
-  // 打印机下拉
   fillPrinterSelect('sc-doc-printer', s.doc_printer);
   fillPrinterSelect('sc-photo-printer', s.photo_printer);
-  // logo / banner
-  if(s.logo){ $('sc-logo-img').src=s.logo; $('sc-logo-img').classList.remove('hidden'); }
-  else { $('sc-logo-img').classList.add('hidden'); }
-  renderBannerImgs(s.banner||[]);
+  renderShopAdvert();
   docStatusChanged();
   photoStatusChanged();
 }
 
+/* 店招广告（仿原版：标识 / 二维码 / 轮播广告） */
+let SC_PICK='';
+function upBoxImg(src, delFn){ return `<div class="sc-upbox"><img src="${escAttr(src)}"><i class="sc-del" onclick="event.stopPropagation();${delFn}">✕</i></div>`; }
+function upBoxAdd(title){ return `<div class="sc-upbox add" title="${escAttr(title||'上传')}">＋</div>`; }
+function renderShopAdvert(){
+  const s=SHOP.shop;
+  $('sc-logo-box').innerHTML = s.logo ? upBoxImg(s.logo, "delShopImg('logo')") : upBoxAdd('上传标识');
+  $('sc-logo-box').firstElementChild.onclick=()=>pickShopImg('logo');
+  $('sc-qr-box').innerHTML = s.qr ? upBoxImg(s.qr, "delShopImg('qr')") : upBoxAdd('上传二维码');
+  $('sc-qr-box').firstElementChild.onclick=()=>pickShopImg('qr');
+  renderBannerList();
+}
+function renderBannerList(){
+  const list=SHOP.shop.banner||[];
+  $('sc-banner-list').innerHTML = list.map((b,i)=>upBoxImg(b, `delBanner(${i})`)).join('')
+    + (list.length<10 ? upBoxAdd('上传广告图') : '');
+  // 拖拽排序（拖到某张图上换位）
+  [...$('sc-banner-list').querySelectorAll('.sc-upbox')].forEach((box,idx)=>{
+    if(box.classList.contains('add')){ box.onclick=()=>pickShopImg('banner'); return; }
+    box.dataset.i=idx;
+    box.draggable=true;
+    box.ondragstart=e=>{ SC_DRAG=idx; e.dataTransfer.effectAllowed='move'; };
+    box.ondragover=e=>{ e.preventDefault(); box.classList.add('drag-over'); };
+    box.ondragleave=()=>box.classList.remove('drag-over');
+    box.ondrop=e=>{ e.preventDefault(); box.classList.remove('drag-over');
+      if(SC_DRAG>=0&&SC_DRAG!==idx){ const arr=SHOP.shop.banner; const [m]=arr.splice(SC_DRAG,1); arr.splice(idx,0,m); renderBannerList(); }
+      SC_DRAG=-1;
+    };
+  });
+}
+let SC_DRAG=-1;
+function pickShopImg(kind){
+  if(kind==='banner' && (SHOP.shop.banner||[]).length>=10){ toast('轮播广告最多 10 张','error'); return; }
+  SC_PICK=kind; $('sc-img-file').value=''; $('sc-img-file').click();
+}
+async function uploadShopImg(){
+  const f=$('sc-img-file').files[0];
+  if(!f||!SC_PICK) return;
+  const fd=new FormData(); fd.append('file', f);
+  const r=await api('/api/shop/image',{method:'POST',body:fd});
+  if(r.code!==0){ toast(r.error||'上传失败','error'); return; }
+  const url=r.data&&r.data.url;
+  if(!url){ toast('上传失败','error'); return; }
+  if(SC_PICK==='logo') SHOP.shop.logo=url;
+  else if(SC_PICK==='qr') SHOP.shop.qr=url;
+  else { SHOP.shop.banner=SHOP.shop.banner||[]; SHOP.shop.banner.push(url); }
+  renderShopAdvert();
+  toast('已上传');
+}
+function delShopImg(kind){
+  if(kind==='logo') SHOP.shop.logo='';
+  else SHOP.shop.qr='';
+  renderShopAdvert();
+}
+function delBanner(i){ (SHOP.shop.banner||[]).splice(i,1); renderBannerList(); }
+
+/* 地图选点（Leaflet + OSM，选点后逆地理解析回填省市区/地址/经纬度） */
+let MAP_PICK=null;
+function openMapPicker(){
+  const lat=parseFloat($('sc-lat').value)||39.9042, lng=parseFloat($('sc-lng').value)||116.4074;
+  let ov=document.getElementById('map-picker-ov');
+  if(!ov){
+    ov=document.createElement('div');
+    ov.id='map-picker-ov';
+    ov.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:999;display:flex;align-items:center;justify-content:center';
+    ov.innerHTML=`<div style="background:#fff;border-radius:10px;width:720px;max-width:94vw;overflow:hidden">
+      <div style="padding:10px 14px;display:flex;justify-content:space-between;align-items:center">
+        <b>地图选点</b><button class="ghost" onclick="closeMapPicker()">✕</button></div>
+      <div id="map-pick-box" style="height:420px"></div>
+      <div style="padding:10px 14px;display:flex;gap:8px;justify-content:flex-end">
+        <span class="hint" id="map-pick-tip" style="margin:0 auto 0 0;align-self:center">点击地图选择店铺位置</span>
+        <button onclick="confirmMapPick()">确定</button></div></div>`;
+    document.body.appendChild(ov);
+    // 懒加载 Leaflet
+    if(!window.L){
+      const css=document.createElement('link'); css.rel='stylesheet';
+      css.href='https://unpkg.com/leaflet@1.9.4/dist/leaflet.css'; document.head.appendChild(css);
+      const js=document.createElement('script');
+      js.src='https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';
+      js.onload=initPickMap; js.onerror=()=>{ $('map-pick-tip').textContent='地图加载失败，请手动填写省市区与地址'; };
+      document.head.appendChild(js);
+    } else initPickMap();
+  }
+  function initPickMap(){
+    const map=L.map('map-pick-box').setView([lat,lng],15);
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19}).addTo(map);
+    MAP_PICK={map, marker:L.marker([lat,lng]).addTo(map)};
+    MAP_PICK.map.on('click', async e=>{
+      if(MAP_PICK.marker) MAP_PICK.map.removeLayer(MAP_PICK.marker);
+      MAP_PICK.marker=L.marker(e.latlng).addTo(MAP_PICK.map);
+      MAP_PICK.latlng=e.latlng;
+      $('map-pick-tip').textContent='已选点，正在解析地址…';
+      try{
+        const resp=await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${e.latlng.lat}&lon=${e.latlng.lng}&accept-language=zh-CN`);
+        const j=await resp.json();
+        const a=j.address||{};
+        MAP_PICK.addr={province:(a.province||a.state||'')+(a.city&&a.province?'':''), city:a.city||a.town||'', area:a.suburb||a.district||a.county||'', address:j.display_name||''};
+        $('map-pick-tip').textContent='已选点：'+(j.display_name||'').slice(0,60);
+      }catch(err){ $('map-pick-tip').textContent='已选点（地址解析失败，可手动填写）'; MAP_PICK.addr=null; }
+    });
+    setTimeout(()=>MAP_PICK&&MAP_PICK.map.invalidateSize(),100);
+  }
+}
+function confirmMapPick(){
+  if(MAP_PICK&&MAP_PICK.latlng){
+    $('sc-lat').value=MAP_PICK.latlng.lat.toFixed(6);
+    $('sc-lng').value=MAP_PICK.latlng.lng.toFixed(6);
+    const a=MAP_PICK.addr;
+    if(a){
+      if(a.province) $('sc-province').value=a.province;
+      if(a.city) $('sc-city').value=a.city;
+      if(a.area) $('sc-area').value=a.area;
+      if(a.address) $('sc-address').value=a.address;
+    }
+  }
+  closeMapPicker();
+}
+function closeMapPicker(){
+  const ov=document.getElementById('map-picker-ov');
+  if(ov) ov.remove();
+  if(MAP_PICK&&MAP_PICK.map) MAP_PICK.map.remove();
+  MAP_PICK=null;
+}
+
+/* 打印机切换：自动加载该打印机支持的纸张 */
 async function fillPrinterSelect(id, selected){
   const r=await api('/api/printers');
   const opts=(r.data||[]).map(p=>({value:p.name,label:p.model||p.name}));
@@ -1908,9 +2057,18 @@ async function fillPrinterSelect(id, selected){
     +opts.map(o=>`<option value="${escAttr(o.value)}" ${o.value===cur?'selected':''}>${esc(o.label||o.value)}</option>`).join('');
   if(cur) sel.value=cur;
 }
-
-function renderBannerImgs(banners){
-  $('sc-banner-imgs').innerHTML=(banners||[]).map((b,i)=>`<img src="${escAttr(b)}" style="width:56px;height:56px;object-fit:contain;border:1px solid var(--border);border-radius:6px" title="广告图${i+1}">`).join('');
+const PAPER_SRC_TEXT={printer:'纸张列表来自打印机能力（IPP media-supported）', builtin:'打印机未响应，使用内置纸张规格表'};
+async function onPrinterChange(kind){
+  const printerName=$(kind==='doc'?'sc-doc-printer':'sc-photo-printer').value;
+  if(printerName){
+    const r=await api('/api/shop/printer-papers?printer='+encodeURIComponent(printerName));
+    if(r.code===0&&r.data&&r.data.papers&&r.data.papers.length){
+      SHOP.papers=r.data.papers;
+      const srcEl=$(kind==='doc'?'sc-doc-paper-src':'sc-photo-paper-src');
+      if(srcEl) srcEl.textContent=PAPER_SRC_TEXT[r.data.source]||'';
+    }
+  }
+  if(kind==='doc') docStatusChanged(); else photoStatusChanged();
 }
 
 function docStatusChanged(){
@@ -1924,6 +2082,39 @@ function photoStatusChanged(){
   if(on) renderPhotoPapers();
 }
 
+/* 全选 / 全不选 */
+function toggleAllPapers(kind, checked){
+  const body=kind==='doc'?'#sc-doc-paper':'#sc-photo-paper';
+  document.querySelectorAll(`${body} input[type=checkbox][data-role="pick"]`).forEach(cb=>{
+    if(cb.checked!==checked){ cb.checked=checked; cb.onchange&&cb.onchange(); }
+  });
+}
+
+/* 行拖拽排序 */
+function setupRowDrag(tbodyId){
+  const tbody=document.getElementById(tbodyId);
+  let dragRow=null;
+  [...tbody.querySelectorAll('tr')].forEach(tr=>{
+    tr.ondragstart=e=>{ dragRow=tr; tr.classList.add('dragging'); e.dataTransfer.effectAllowed='move'; };
+    tr.ondragend=()=>{ tr.classList.remove('dragging'); dragRow=null; };
+    tr.ondragover=e=>{ e.preventDefault(); if(dragRow&&dragRow!==tr) tr.classList.add('drag-over'); };
+    tr.ondragleave=()=>tr.classList.remove('drag-over');
+    tr.ondrop=e=>{
+      e.preventDefault(); tr.classList.remove('drag-over');
+      if(dragRow&&dragRow!==tr){ tbody.insertBefore(dragRow, tr); }
+    };
+  });
+}
+
+function paperRowHead(kind, r, showChk){
+  const body=kind==='doc'?'sc-doc-paper':'sc-photo-paper';
+  return `<td><input type="checkbox" data-role="pick" data-paper="${escAttr(r.name)}" ${r.show?'checked':''} onchange="${kind}PaperToggle('${escAttr(r.name)}')"></td>
+    <td><span class="drag-handle" title="拖拽排序">⣿</span></td>
+    <td><input type="text" data-paper="${escAttr(r.name)}" data-f="label" value="${escAttr(r.label)}" ${r.show?'':'disabled'} style="width:120px" maxlength="20"></td>
+    <td>${esc(r.name)}</td>
+    <td>${paperSize(r.width,r.height)}</td>`;
+}
+
 function renderDocPapers(){
   const saved=(SHOP.shop.doc_paper)||[];
   const rows=SHOP.papers.map(p=>{
@@ -1935,15 +2126,13 @@ function renderDocPapers(){
       color_duplex_status:ex.color_duplex_status||0, color_duplex_price:ex.color_duplex_price??0.1};
   });
   $('sc-doc-paper').innerHTML=rows.map(r=>`<tr>
-    <td><input type="checkbox" data-paper="${escAttr(r.name)}" ${r.show?'checked':''} onchange="docPaperToggle('${escAttr(r.name)}')"></td>
-    <td><input type="text" data-paper="${escAttr(r.name)}" data-f="label" value="${escAttr(r.label)}" ${r.show?'':'disabled'} style="width:110px" maxlength="20"></td>
-    <td>${esc(r.name)}</td>
-    <td>${paperSize(r.width,r.height)}</td>
-    <td class="pcell"><label class="mini-switch"><input type="checkbox" data-paper="${escAttr(r.name)}" data-f="black_status" ${r.black_status?'checked':''} onchange="docSubToggle('${escAttr(r.name)}','black_status')"><i></i></label><input type="number" data-paper="${escAttr(r.name)}" data-f="black_price" value="${r.black_price}" step="0.1" min="0.01" style="width:64px" ${r.black_status?'':'disabled'}><span class="hint" style="margin:0">元/张</span></td>
-    <td class="pcell"><label class="mini-switch"><input type="checkbox" data-paper="${escAttr(r.name)}" data-f="black_duplex_status" ${r.black_duplex_status?'checked':''} onchange="docSubToggle('${escAttr(r.name)}','black_duplex_status')"><i></i></label><input type="number" data-paper="${escAttr(r.name)}" data-f="black_duplex_price" value="${r.black_duplex_price}" step="0.1" min="0.01" style="width:64px" ${r.black_duplex_status?'':'disabled'}><span class="hint" style="margin:0">元/张</span></td>
-    <td class="pcell"><label class="mini-switch"><input type="checkbox" data-paper="${escAttr(r.name)}" data-f="color_status" ${r.color_status?'checked':''} onchange="docSubToggle('${escAttr(r.name)}','color_status')"><i></i></label><input type="number" data-paper="${escAttr(r.name)}" data-f="color_price" value="${r.color_price}" step="0.1" min="0.01" style="width:64px" ${r.color_status?'':'disabled'}><span class="hint" style="margin:0">元/张</span></td>
-    <td class="pcell"><label class="mini-switch"><input type="checkbox" data-paper="${escAttr(r.name)}" data-f="color_duplex_status" ${r.color_duplex_status?'checked':''} onchange="docSubToggle('${escAttr(r.name)}','color_duplex_status')"><i></i></label><input type="number" data-paper="${escAttr(r.name)}" data-f="color_duplex_price" value="${r.color_duplex_price}" step="0.1" min="0.01" style="width:64px" ${r.color_duplex_status?'':'disabled'}><span class="hint" style="margin:0">元/张</span></td>
+    ${paperRowHead('doc', r)}
+    <td class="pcell"><span class="pgrp"><label class="mini-switch"><input type="checkbox" data-paper="${escAttr(r.name)}" data-f="black_status" ${r.black_status?'checked':''} onchange="docSubToggle('${escAttr(r.name)}','black_status')"><i></i></label><input class="num" type="number" data-paper="${escAttr(r.name)}" data-f="black_price" value="${r.black_price}" step="0.1" min="0.01" ${r.black_status?'':'disabled'}></span></td>
+    <td class="pcell"><span class="pgrp"><label class="mini-switch"><input type="checkbox" data-paper="${escAttr(r.name)}" data-f="black_duplex_status" ${r.black_duplex_status?'checked':''} onchange="docSubToggle('${escAttr(r.name)}','black_duplex_status')"><i></i></label><input class="num" type="number" data-paper="${escAttr(r.name)}" data-f="black_duplex_price" value="${r.black_duplex_price}" step="0.1" min="0.01" ${r.black_duplex_status?'':'disabled'}></span></td>
+    <td class="pcell"><span class="pgrp"><label class="mini-switch"><input type="checkbox" data-paper="${escAttr(r.name)}" data-f="color_status" ${r.color_status?'checked':''} onchange="docSubToggle('${escAttr(r.name)}','color_status')"><i></i></label><input class="num" type="number" data-paper="${escAttr(r.name)}" data-f="color_price" value="${r.color_price}" step="0.1" min="0.01" ${r.color_status?'':'disabled'}></span></td>
+    <td class="pcell"><span class="pgrp"><label class="mini-switch"><input type="checkbox" data-paper="${escAttr(r.name)}" data-f="color_duplex_status" ${r.color_duplex_status?'checked':''} onchange="docSubToggle('${escAttr(r.name)}','color_duplex_status')"><i></i></label><input class="num" type="number" data-paper="${escAttr(r.name)}" data-f="color_duplex_price" value="${r.color_duplex_price}" step="0.1" min="0.01" ${r.color_duplex_status?'':'disabled'}></span></td>
   </tr>`).join('');
+  setupRowDrag('sc-doc-paper');
 }
 
 function renderPhotoPapers(){
@@ -1953,12 +2142,10 @@ function renderPhotoPapers(){
     return {show:!!ex.show, label:ex.label||p.name, name:p.name, width:p.width, height:p.height, color_price:ex.color_price??0.1};
   });
   $('sc-photo-paper').innerHTML=rows.map(r=>`<tr>
-    <td><input type="checkbox" data-paper="${escAttr(r.name)}" ${r.show?'checked':''} onchange="photoPaperToggle('${escAttr(r.name)}')"></td>
-    <td><input type="text" data-paper="${escAttr(r.name)}" data-f="label" value="${escAttr(r.label)}" ${r.show?'':'disabled'} style="width:110px" maxlength="20"></td>
-    <td>${esc(r.name)}</td>
-    <td>${paperSize(r.width,r.height)}</td>
-    <td class="pcell"><input type="number" data-paper="${escAttr(r.name)}" data-f="color_price" value="${r.color_price}" step="0.1" min="0.01" style="width:64px" ${r.show?'':'disabled'}><span class="hint" style="margin:0">元/张</span></td>
+    ${paperRowHead('photo', r)}
+    <td class="pcell"><span class="pgrp"><input class="num" type="number" data-paper="${escAttr(r.name)}" data-f="color_price" value="${r.color_price}" step="0.1" min="0.01" ${r.show?'':'disabled'}></span></td>
   </tr>`).join('');
+  setupRowDrag('sc-photo-paper');
 }
 
 function docPaperToggle(name){
@@ -2014,7 +2201,7 @@ async function saveShopConfig(){
   const body=JSON.stringify({
     name, phone:$('sc-phone').value.trim(), wechat:$('sc-wechat').value.trim(),
     province, city, area, lng:$('sc-lng').value.trim(), lat:$('sc-lat').value.trim(),
-    address:$('sc-address').value.trim(), logo:SHOP.shop.logo||'', banner:banners,
+    address:$('sc-address').value.trim(), logo:SHOP.shop.logo||'', qr:SHOP.shop.qr||'', banner:banners,
     audit_status:$('sc-audit').checked?1:0,
     doc_status:docStatus, doc_printer:docPrinter, doc_paper:docPaper,
     photo_status:photoStatus, photo_printer:photoPrinter, photo_paper:photoPaper,
