@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>扫码打印</title>
 <style>
-:root{--pri:#2563eb;--pri2:#1e40af;--ok:#16a34a;--danger:#dc2626;--border:#e5e7eb;--text:#111827;--muted:#6b7280;--bg:#f5f6f8}
+:root{--pri:#2563eb;--pri2:#1e40af;--ok:#16a34a;--warn:#d97706;--danger:#dc2626;--border:#e5e7eb;--text:#111827;--muted:#6b7280;--bg:#f5f6f8}
 *{box-sizing:border-box;margin:0;padding:0}
 body{font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;background:var(--bg);color:var(--text);padding:16px;max-width:520px;margin:0 auto;padding-bottom:40px}
 header{text-align:center;padding:20px 0 8px}
@@ -41,11 +41,17 @@ select,input[type=number]{width:100%;padding:12px;border:1px solid var(--border)
 .hidden{display:none}
 .err{color:var(--danger);font-size:14px;text-align:center;margin-top:8px}
 footer{text-align:center;color:var(--muted);font-size:12px;margin-top:20px}
+/* 加急单 */
+.urgent-row{display:flex;align-items:center;gap:8px;margin-top:14px;padding:12px;background:#fff7ed;border:1px solid #fed7aa;border-radius:10px}
+.urgent-row input{width:auto;margin:0}
+.urgent-row .ut{font-size:14px;font-weight:600;color:var(--warn)}
+.urgent-row .ud{font-size:12px;color:var(--muted)}
+
 </style>
 </head>
 <body>
 <header>
-  <div class="logo">🖨️ 扫码打印</div>
+  <div class="logo"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align:-4px"><path d="M6 9V3h12v6"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg> 扫码打印</div>
   <div class="sub">手机上传 · 扫码付款 · 凭码取件</div>
 </header>
 
@@ -56,11 +62,11 @@ footer{text-align:center;color:var(--muted);font-size:12px;margin-top:20px}
   <h2>① 选择打印文件</h2>
   <div class="row2">
     <label class="filepick">
-      📄 传文档
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align:-5px"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg> 传文档
       <input type="file" id="fileDoc" accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt" onchange="pick(this)">
     </label>
     <label class="filepick">
-      📷 传照片
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align:-5px"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg> 传照片
       <input type="file" id="fileImg" accept="image/*" onchange="pick(this)">
     </label>
   </div>
@@ -73,6 +79,11 @@ footer{text-align:center;color:var(--muted);font-size:12px;margin-top:20px}
     <div><label>份数</label>
       <input type="number" id="copies" value="1" min="1" max="99">
     </div>
+  </div>
+
+  <div class="urgent-row">
+    <input type="checkbox" id="urgent">
+    <div><div class="ut">加急打印</div><div class="ud">优先处理，提交后需店员确认加急价</div></div>
   </div>
 
   <button class="bigbtn" id="upBtn" onclick="upload()">上传并计算价格</button>
@@ -99,7 +110,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;margin-top:20px}
 <!-- 步骤3：取件码 -->
 <div class="card hidden" id="step3">
   <h2>③ 凭码取件</h2>
-  <div class="okmsg">✅ 付款已记录</div>
+  <div class="okmsg"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align:-3px"><polyline points="20 6 9 17 4 12"/></svg> 付款已记录</div>
   <div class="code" id="code"></div>
   <div class="notice" style="text-align:center">请凭此取件码到打印机处取件打印</div>
   <button class="bigbtn" onclick="location.reload()">再打一份</button>
@@ -110,6 +121,22 @@ footer{text-align:center;color:var(--muted);font-size:12px;margin-top:20px}
 <script>
 let curCode = '', curAmount = 0, curFile = null;
 const fmtYuan = f => '¥' + (f/100).toFixed(2);
+
+// 跟随系统主题色
+(async function initTheme(){
+  try{
+    const r = await (await fetch('/api/theme')).json();
+    const c = r.data && r.data.color;
+    if(c && c !== '#2563eb'){
+      document.documentElement.style.setProperty('--pri', c);
+      // 深色变体
+      const n = parseInt(c.slice(1),16);
+      const r2=(n>>16)&255,g2=(n>>8)&255,b2=n&255;
+      const dk = '#'+[r2,g2,b2].map(v=>Math.round(v*0.72).toString(16).padStart(2,'0')).join('');
+      document.documentElement.style.setProperty('--pri2', dk);
+    }
+  }catch(e){}
+})();
 
 function pick(inp){
   const f = inp.files[0];
@@ -129,6 +156,7 @@ async function upload(){
   fd.append('file', f);
   fd.append('paper_size', document.getElementById('paper').value);
   fd.append('copies', document.getElementById('copies').value);
+  fd.append('urgent', document.getElementById('urgent').checked ? '1' : '0');
   try {
     const r = await (await fetch('/upload/single', {method:'POST', body:fd})).json();
     if (r.code !== 0) throw new Error(r.error || '上传失败');
@@ -139,7 +167,9 @@ async function upload(){
     const bs = (await (await fetch('/api/billing/public')).json()).data || {};
     document.getElementById('qrW').src = bs.wechat_qr || '';
     document.getElementById('qrA').src = bs.alipay_qr || '';
-    document.getElementById('notice').textContent = bs.notice || '请扫码支付后，输入实付金额';
+    document.getElementById('notice').textContent = j.urgent
+      ? '加急单：请扫码支付，最终价格以店员确认为准'
+      : (bs.notice || '请扫码支付后，输入实付金额');
     document.getElementById('paid').value = (j.amount/100).toFixed(2);
     document.getElementById('step1').classList.add('hidden');
     document.getElementById('step2').classList.remove('hidden');

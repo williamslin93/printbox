@@ -55,6 +55,36 @@ func (s *Service) RejectJob(id string) error {
 	return s.store.UpdateJobStatus(job.ID, "rejected")
 }
 
+// UpdateJobPrice 后台改价：修改订单金额（分）。
+func (s *Service) UpdateJobPrice(id string, amount int) error {
+	job, err := s.store.GetJob(id)
+	if err != nil {
+		return err
+	}
+	if job == nil {
+		return fmt.Errorf("任务不存在")
+	}
+	if job.Status == "printed" {
+		return fmt.Errorf("该任务已打印，无法改价")
+	}
+	if amount < 0 {
+		return fmt.Errorf("金额不能为负")
+	}
+	return s.store.UpdateJobAmount(id, amount)
+}
+
+// SetJobUrgent 设置订单加急标记。
+func (s *Service) SetJobUrgent(id string, urgent bool) error {
+	job, err := s.store.GetJob(id)
+	if err != nil {
+		return err
+	}
+	if job == nil {
+		return fmt.Errorf("任务不存在")
+	}
+	return s.store.SetUrgent(id, urgent)
+}
+
 // printJobFile 读取任务文件并送打印机（图片补转 PDF）。
 func (s *Service) printJobFile(job *store.Job) error {
 	data, err := os.ReadFile(job.FilePath)

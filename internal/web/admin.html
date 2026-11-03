@@ -19,6 +19,18 @@
 :root{--pri:#2563eb;--pri2:#1e40af;--ok:#16a34a;--warn:#d97706;--danger:#dc2626;--border:#e5e7eb;--text:#111827;--muted:#6b7280;--bg:#f5f6f8;--side:#1e293b}
 *{box-sizing:border-box;margin:0;padding:0}
 body{font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;background:var(--bg);color:var(--text);font-size:14px;display:flex;min-height:100vh}
+/* 登录遮罩 */
+#login-mask{position:fixed;inset:0;z-index:9999;background:var(--bg);display:flex;align-items:center;justify-content:center}
+.login-box{width:340px;background:#fff;border:1px solid var(--border);border-radius:14px;padding:34px 32px;box-shadow:0 12px 40px rgba(0,0,0,.08);display:flex;flex-direction:column;gap:14px}
+.login-brand{display:flex;align-items:center;justify-content:center;gap:8px;font-size:20px;font-weight:700;color:var(--pri)}
+.login-brand .ico{width:26px;height:26px}
+.login-title{text-align:center;font-size:15px;color:var(--muted);margin-bottom:4px}
+.login-box input{padding:10px 12px;border:1px solid var(--border);border-radius:8px;font-size:14px;width:100%}
+.login-box input:focus{outline:none;border-color:var(--pri)}
+.login-err{color:var(--danger);font-size:13px;min-height:18px;text-align:center}
+.login-btn{background:var(--pri);color:#fff;border:none;border-radius:8px;padding:11px;font-size:15px;cursor:pointer;width:100%}
+.login-btn:hover{background:var(--pri2)}
+.login-hint{text-align:center;font-size:12px;color:var(--muted)}
 /* 侧边栏（白色 + 单色系） */
 aside{width:190px;background:#fff;color:var(--text);flex-shrink:0;position:sticky;top:0;height:100vh;overflow-y:auto;border-right:1px solid var(--border)}
 aside .brand{display:flex;align-items:center;gap:8px;padding:18px 16px;font-size:16px;font-weight:700;color:var(--text);border-bottom:1px solid var(--border)}
@@ -221,19 +233,40 @@ canvas.chart{width:100%;display:block;background:#fff}
 .chart-tip{position:fixed;z-index:200;background:rgba(17,24,39,.92);color:#fff;font-size:12px;line-height:1.7;padding:8px 11px;border-radius:8px;pointer-events:none;white-space:nowrap;box-shadow:0 4px 14px rgba(0,0,0,.25)}
 /* 队列已处理按钮置灰 */
 button.btn-disabled{background:#e5e7eb !important;color:#9ca3af !important;border:1px solid #e5e7eb !important;cursor:not-allowed;opacity:1}
-/* 隔空打印卡片 */
-.air-card{background:#fff;border:1px solid var(--border);border-radius:12px;padding:14px;margin-bottom:12px}
-.air-card-head{display:flex;align-items:center;gap:10px;margin-bottom:10px}
-.air-card-title{flex:1;display:flex;align-items:center;gap:8px;font-size:14px}
-.air-card-title b{font-size:15px}
+/* 网络打印 Tab */
+.np-tabs{display:flex;gap:4px;margin-bottom:14px;border-bottom:1px solid var(--border)}
+.np-tabs button{padding:8px 16px;border:none;background:none;font-size:14px;color:var(--muted);cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-1px}
+.np-tabs button.on{color:var(--pri);border-bottom-color:var(--pri);font-weight:600}
+/* 隔空打印卡片（网格 + 悬浮管理） */
+.air-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px}
+.air-card{position:relative;background:#fff;border:1px solid var(--border);border-radius:12px;padding:14px;cursor:pointer;overflow:hidden;transition:.15s}
+.air-card:hover{border-color:var(--pri);box-shadow:0 4px 16px rgba(37,99,235,.12)}
+.air-card-head{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+.air-card-check{display:flex;align-items:center;cursor:pointer;flex-shrink:0}
+.air-card-check input{width:15px;height:15px;cursor:pointer}
+.air-card-icon{width:40px;height:40px;border-radius:10px;background:var(--bg-soft);display:flex;align-items:center;justify-content:center;color:var(--pri);flex-shrink:0}
+.air-card-icon svg{width:20px;height:20px}
+.air-card-title{flex:1;display:flex;align-items:center;gap:8px;font-size:14px;min-width:0}
+.air-card-title b{font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .air-card-switch{flex-shrink:0}
 .air-check{display:flex;align-items:center;cursor:pointer}
 .air-check input{width:16px;height:16px;cursor:pointer}
-.air-card-body{font-size:13px;color:var(--text)}
-.air-card-row{display:flex;padding:3px 0}
-.air-card-label{width:70px;color:var(--muted);flex-shrink:0}
+.air-card-body{font-size:13px;color:var(--text);margin-top:6px}
+.air-card-row{display:flex;padding:3px 0;justify-content:space-between}
+.air-card-label{color:var(--muted);flex-shrink:0}
+.air-card-used{font-weight:600;color:var(--text)}
+/* 悬浮管理遮罩 */
+.air-card-overlay{position:absolute;inset:0;background:rgba(255,255,255,.94);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;opacity:0;transition:opacity .18s ease;pointer-events:none;border-radius:inherit}
+.air-card:hover .air-card-overlay{opacity:1;pointer-events:auto}
+.air-card-overlay .row{display:flex;gap:8px}
+.air-card-overlay button{padding:6px 14px;font-size:13px}
 .air-card-foot{display:flex;gap:8px;justify-content:flex-end;margin-top:10px;padding-top:10px;border-top:1px solid var(--border)}
 .air-card-foot button{padding:5px 14px;font-size:13px}
+/* 详情页信息项 + 二维码并排 */
+.air-d-item{display:flex;flex-direction:column;gap:6px;min-width:110px}
+.air-d-item .label{font-size:12px;color:var(--muted)}
+.air-d-item .value{font-size:18px;font-weight:600}
+.air-qr-box{display:flex;flex-direction:column;align-items:center;gap:6px}
 /* 编辑页格式选择 */
 .air-fmt-group{display:flex;align-items:flex-start;gap:12px;margin-bottom:10px}
 .air-fmt-gname{width:48px;color:var(--muted);font-size:13px;line-height:30px;flex-shrink:0}
@@ -263,7 +296,7 @@ button.btn-disabled{background:#e5e7eb !important;color:#9ca3af !important;borde
 /* 取色器弹窗（复刻原版 HSV 取色器） */
 .ip-cp-modal{position:fixed;inset:0;z-index:400;display:flex;align-items:center;justify-content:center}
 .ip-cp-mask{position:absolute;inset:0;background:rgba(0,0,0,.45)}
-.ip-cp-dialog{position:relative;background:#fff;border-radius:8px;box-shadow:0 12px 40px rgba(0,0,0,.28);padding:14px;width:322px}
+.ip-cp-dialog{position:relative;background:#fff;border-radius:8px;box-shadow:0 12px 40px rgba(0,0,0,.28);padding:16px;width:292px;box-sizing:border-box}
 .ip-cp-top{display:flex;gap:8px}
 .ip-cp-sv{position:relative;width:240px;height:150px;border-radius:4px;cursor:crosshair;flex-shrink:0;background-color:#f00;background-image:linear-gradient(to right,#fff,rgba(255,255,255,0)),linear-gradient(to top,#000,rgba(0,0,0,0))}
 .ip-cp-sv-thumb{position:absolute;width:10px;height:10px;border:2px solid #fff;border-radius:50%;box-shadow:0 0 0 1px rgba(0,0,0,.35);transform:translate(-50%,-50%);pointer-events:none;z-index:2}
@@ -272,20 +305,22 @@ button.btn-disabled{background:#e5e7eb !important;color:#9ca3af !important;borde
 .ip-cp-alpha{position:relative;height:14px;border-radius:4px;margin-top:8px;cursor:pointer;background:repeating-conic-gradient(#e5e7eb 0 25%,#fff 0 50%) 0 0/12px 12px}
 .ip-cp-alpha-thumb{position:absolute;top:-3px;width:8px;height:20px;background:#fff;border-radius:4px;box-shadow:0 0 0 1px rgba(0,0,0,.35);transform:translateX(-50%);pointer-events:none;z-index:2}
 .ip-cp-presets{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
-.ip-cp-preset{width:20px;height:20px;border-radius:4px;border:1px solid var(--border);cursor:pointer;flex-shrink:0;background:#fff}
+.ip-cp-preset{width:20px;height:20px;border-radius:4px;border:1px solid var(--border);cursor:pointer;flex-shrink:0;background:#fff;box-sizing:border-box}
 .ip-cp-preset.on{outline:2px solid var(--pri);outline-offset:1px}
 .ip-cp-bottom{display:flex;align-items:center;gap:10px;margin-top:12px}
 .ip-cp-preview{width:32px;height:32px;border-radius:6px;border:1px solid var(--border);overflow:hidden;background:repeating-conic-gradient(#e5e7eb 0 25%,#fff 0 50%) 0 0/8px 8px;flex-shrink:0}
 .ip-cp-preview i{display:block;width:100%;height:100%}
 .ip-cp-hex-row{display:flex;align-items:center;gap:5px;flex:1}
-.ip-cp-hex{width:82px;padding:5px 7px;border:1px solid var(--border);border-radius:6px;font-family:ui-monospace,monospace;font-size:12px;text-transform:uppercase}
-.ip-cp-alpha-label{font-size:12px;color:var(--muted);margin-left:2px}
-.ip-cp-alpha-num{width:46px;padding:5px 6px;border:1px solid var(--border);border-radius:6px;font-size:12px;text-align:right}
-.ip-cp-alpha-unit{font-size:12px;color:var(--muted)}
+.ip-cp-hex{width:100%;box-sizing:border-box;padding:5px 8px;border:1px solid var(--border);border-radius:6px;font-family:ui-monospace,monospace;font-size:12px}
 .ip-cp-clear{background:none;color:var(--text);border:none;padding:6px 10px;font-size:13px;cursor:pointer;flex-shrink:0}
 .ip-cp-clear:hover{color:var(--danger)}
 .ip-cp-ok{background:#fff;color:var(--text);border:1px solid #cbd5e1;border-radius:6px;padding:6px 16px;font-size:13px;cursor:pointer;flex-shrink:0}
 .ip-cp-ok:hover{border-color:var(--pri)}
+/* 统一分页 */
+.pager{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:12px;padding-top:12px;border-top:1px solid var(--border)}
+.pager-left{display:flex;align-items:center;gap:10px}
+.pager-right{display:flex;align-items:center;gap:8px}
+.pager input[type=number]{padding:4px 6px;border:1px solid var(--border);border-radius:6px;font-size:13px}
 /* 纸张信息标签：上边沿左右吸附 */
 .idp-size-tag-l{position:absolute;z-index:6;background:rgba(17,24,39,.82);color:#fff;font-size:11px;line-height:1;padding:4px 8px;border-radius:5px 0 0 5px;pointer-events:none;white-space:nowrap}
 .idp-size-tag-r{position:absolute;z-index:6;background:rgba(17,24,39,.82);color:#fff;font-size:11px;line-height:1;padding:4px 8px;border-radius:0 5px 5px 0;pointer-events:none;white-space:nowrap}
@@ -319,6 +354,7 @@ button.btn-disabled{background:#e5e7eb !important;color:#9ca3af !important;borde
 <symbol id="ico-arrow-left" viewBox="0 0 24 24"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></symbol>
 <symbol id="ico-refresh" viewBox="0 0 24 24"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></symbol>
 <symbol id="ico-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></symbol>
+<symbol id="ico-moon" viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></symbol>
 </svg>
 
 <aside>
@@ -326,15 +362,14 @@ button.btn-disabled{background:#e5e7eb !important;color:#9ca3af !important;borde
   <nav id="nav">
     <div class="group">打印服务</div>
     <a data-v="home" class="on"><svg class="ico"><use href="#ico-home"/></svg> 系统首页</a>
-    <a data-v="air"><svg class="ico"><use href="#ico-wifi"/></svg> 隔空打印</a>
+    <a data-v="air"><svg class="ico"><use href="#ico-wifi"/></svg> 网络打印</a>
     <a data-v="tpl"><svg class="ico"><use href="#ico-layout"/></svg> 模板打印</a>
     <a data-v="api"><svg class="ico"><use href="#ico-link"/></svg> 接口打印</a>
     <a data-v="local"><svg class="ico"><use href="#ico-printer"/></svg> 本机打印</a>
     <div class="group">管理</div>
     <a data-v="shop"><svg class="ico"><use href="#ico-store"/></svg> 自助打印</a>
     <a data-v="printers"><svg class="ico"><use href="#ico-printer"/></svg> 打印机管理</a>
-    <a data-v="logs"><svg class="ico"><use href="#ico-file"/></svg> 打印队列 / 日志</a>
-    <a data-v="devices"><svg class="ico"><use href="#ico-globe"/></svg> 网络设备</a>
+    <a data-v="logs"><svg class="ico"><use href="#ico-file"/></svg> 打印日志</a>
     <a data-v="storage"><svg class="ico"><use href="#ico-archive"/></svg> 文档存储</a>
     <a data-v="settings"><svg class="ico"><use href="#ico-settings"/></svg> 系统设置</a>
     <a data-v="account"><svg class="ico"><use href="#ico-user"/></svg> 我的账户</a>
@@ -345,6 +380,19 @@ button.btn-disabled{background:#e5e7eb !important;color:#9ca3af !important;borde
   </nav>
 </aside>
 <button class="side-fab" id="side-fab" title="展开侧边栏" onclick="document.body.classList.remove('side-hidden')"><svg class="ico"><use href="#ico-menu"/></svg></button>
+
+<!-- 登录遮罩 -->
+<div id="login-mask" style="display:none">
+  <div class="login-box">
+    <div class="login-brand"><svg class="ico"><use href="#ico-printer"/></svg> PrintBox</div>
+    <div class="login-title">管理后台登录</div>
+    <input type="text" id="login-user" placeholder="账号" value="admin" autocomplete="username">
+    <input type="password" id="login-pass" placeholder="密码" autocomplete="current-password">
+    <div class="login-err" id="login-err"></div>
+    <button class="login-btn" onclick="doLogin()">登 录</button>
+    <div class="login-hint">默认账号 admin / admin</div>
+  </div>
+</div>
 
 <main>
 <!-- 系统首页 -->
@@ -392,13 +440,23 @@ button.btn-disabled{background:#e5e7eb !important;color:#9ca3af !important;borde
   </div>
 </div>
 
-<!-- 隔空打印 -->
+<!-- 网络打印（隔空分享 + 网络设备） -->
 <div class="view" id="v-air">
-  <!-- 列表页 -->
+  <!-- 顶部主 Tab：隔空分享 / 网络设备 -->
+  <div class="np-tabs">
+    <button class="on" data-t="share" onclick="npTab('share')">隔空分享</button>
+    <button data-t="device" onclick="npTab('device')">网络设备</button>
+  </div>
+
+  <!-- 隔空分享：列表页 -->
   <div id="air-list-view">
     <div class="pagehead">
-      <h1><svg class="ico"><use href="#ico-wifi"/></svg> 隔空打印</h1>
+      <h1><svg class="ico"><use href="#ico-wifi"/></svg> 隔空分享</h1>
       <div class="row">
+        <div class="seg" id="a-scope">
+          <button class="on" data-s="lan" onclick="airScope('lan')">内网</button>
+          <button data-s="wan" onclick="airScope('wan')">外网</button>
+        </div>
         <select id="a-limit" onchange="airSetLimit()">
           <option value="12">12条/页</option><option value="24">24条/页</option>
           <option value="48">48条/页</option><option value="96">96条/页</option>
@@ -417,6 +475,17 @@ button.btn-disabled{background:#e5e7eb !important;color:#9ca3af !important;borde
         <span class="hint" id="a-pageinfo" style="margin:0 8px"></span>
         <button class="ghost" id="a-next" onclick="airGoPage(airPage+1)">下一页</button>
       </div>
+    </div>
+  </div>
+
+  <!-- 网络设备：表格页 -->
+  <div id="air-device-view" class="hidden">
+    <div class="pagehead">
+      <h1><svg class="ico"><use href="#ico-globe"/></svg> 网络设备</h1>
+      <div class="row"><button class="ghost" onclick="loadDevices()">刷新</button></div>
+    </div>
+    <div class="panel"><h2>已接入设备</h2>
+      <div style="overflow-x:auto"><table><thead><tr><th>IP</th><th>设备号</th><th>备注</th><th>状态</th><th>操作</th></tr></thead><tbody id="d-list"></tbody></table></div>
     </div>
   </div>
 
@@ -499,43 +568,50 @@ button.btn-disabled{background:#e5e7eb !important;color:#9ca3af !important;borde
       <button class="danger" onclick="delShare(airDetailCode)">删除</button>
     </div>
 
-    <div class="cards">
-      <div class="card"><div class="label">分享码</div><div class="value" id="a-d-code" style="font-size:20px">-</div></div>
-      <div class="card"><div class="label">状态</div><div class="value"><label class="switch"><input type="checkbox" id="a-d-enabled" onchange="airToggleStatus(this.checked)"><i></i></label></div></div>
-      <div class="card"><div class="label">已打印次数</div><div class="value" id="a-d-used">0</div></div>
-      <div class="card"><div class="label">总上限</div><div class="value" id="a-d-max">-</div></div>
-    </div>
-
+    <!-- 第一栏：状态 + 次数 + 接口下载 + 创建时间 + 内外网二维码 -->
     <div class="panel">
-      <h2>分享入口</h2>
-      <div class="row">
-        <label>链接</label>
-        <input type="text" id="a-d-url" readonly style="flex:1;min-width:200px">
-        <button class="ghost" onclick="airCopyUrl()">复制</button>
+      <div class="row" style="align-items:center;gap:24px;flex-wrap:wrap">
+        <div class="air-d-item"><div class="label">隔空打印</div>
+          <label class="switch"><input type="checkbox" id="a-d-enabled" onchange="airToggleStatus(this.checked)"><i></i></label>
+        </div>
+        <div class="air-d-item"><div class="label">打印次数</div><div class="value" id="a-d-used">0</div></div>
+        <div class="air-d-item"><div class="label">接口文件下载</div>
+          <button class="ghost" onclick="airDownloadApi()">下载</button>
+        </div>
+        <div class="air-d-item"><div class="label">创建时间</div><div class="value" id="a-d-created">-</div></div>
       </div>
       <div class="row mt" style="gap:20px;align-items:flex-start">
-        <div>
-          <img id="a-d-qr" style="width:140px;height:140px;background:#fff;border:1px solid var(--border);border-radius:8px" alt="二维码">
-          <div class="hint">扫码直达上传页</div>
-        </div>
+        <div class="air-qr-box"><img id="a-d-qr-lan" style="width:130px;height:130px;background:#fff;border:1px solid var(--border);border-radius:8px" alt="内网二维码"><div class="hint">内网入口</div></div>
+        <div class="air-qr-box"><img id="a-d-qr-wan" style="width:130px;height:130px;background:#fff;border:1px solid var(--border);border-radius:8px" alt="外网二维码"><div class="hint">外网入口</div></div>
         <div class="hint" style="margin-top:10px">
-          <div><svg class="ico"><use href="#ico-link"/></svg> 二维码及链接永久有效（除非手动停用或删除）</div>
-          <div id="a-d-meta" style="margin-top:6px"></div>
+          <div id="a-d-meta"></div>
         </div>
       </div>
     </div>
 
+    <!-- 第二栏：7/15/30 天打印趋势 -->
     <div class="panel">
-      <h2>打印趋势</h2>
       <div class="chart-head">
-        <span class="label">近 7 天打印次数</span>
-        <div class="seg"><button id="a-tr-7" class="on" onclick="airTrendDays(7)">7天</button><button id="a-tr-15" onclick="airTrendDays(15)">15天</button><button id="a-tr-30" onclick="airTrendDays(30)">30天</button></div>
+        <span class="label">打印趋势</span>
+        <div style="display:flex;align-items:center;gap:10px">
+          <div class="seg"><button id="a-tr-7" class="on" onclick="airTrendDays(7)">7天</button><button id="a-tr-15" onclick="airTrendDays(15)">15天</button><button id="a-tr-30" onclick="airTrendDays(30)">30天</button></div>
+          <button class="ghost" onclick="airDownloadTrend()" title="下载趋势图"><svg class="ico"><use href="#ico-download"/></svg></button>
+        </div>
       </div>
       <canvas id="a-trend-canvas" class="chart" height="180"></canvas>
     </div>
 
+    <!-- 第三栏：打印队列审核 -->
     <div class="panel">
-      <h2>待审核任务</h2>
+      <div class="chart-head">
+        <span class="label">打印队列审核</span>
+        <div class="seg" id="a-audit-tabs">
+          <button class="on" data-st="all" onclick="airAuditTab('all')">全部</button>
+          <button data-st="pending" onclick="airAuditTab('pending')">待审核</button>
+          <button data-st="printed" onclick="airAuditTab('printed')">已打印</button>
+          <button data-st="rejected" onclick="airAuditTab('rejected')">已拒绝</button>
+        </div>
+      </div>
       <div id="a-audit-list"></div>
     </div>
   </div>
@@ -545,46 +621,36 @@ button.btn-disabled{background:#e5e7eb !important;color:#9ca3af !important;borde
 <div class="view" id="v-tpl">
   <div class="pagehead"><h1>模板打印</h1></div>
   <div class="panel">
-    <h2>说明</h2>
-    <p>模板打印用于卡证、面单、小票、合格证等批量打印场景。Lite 版已预留 <code>/print</code> 接口的 <code>template</code> 参数（与官方协议一致）：</p>
-    <pre>{
-  "secret_key": "",
-  "printer": "打印机名",
-  "template": { "code": "模板编码", "data": [ {...}, {...} ] }
-}</pre>
-    <p class="hint">拖拽式模板设计器正在开发中，当前版本可通过接口传 data 数组批量渲染。需要设计器请反馈优先实现。</p>
+    <div class="empty-box">
+      <div style="font-size:40px"><svg class="ico"><use href="#ico-layout"/></svg></div>
+      <div class="hint" style="margin:12px 0 16px">模板打印功能正在开发中，敬请期待</div>
+      <span class="tag printed">正在开发</span>
+    </div>
   </div>
 </div>
 
 <!-- 接口打印 -->
 <div class="view" id="v-api">
   <div class="pagehead"><h1>接口打印</h1></div>
-  <div class="panel"><h2>发起打印（与官方协议一致）</h2>
-    <div class="row" style="margin-bottom:10px" id="api-tabs">
-      <button class="ghost" data-s="local" onclick="apiScope(this)">本机</button>
-      <button class="ghost" data-s="lan" onclick="apiScope(this)">内网</button>
-      <button class="ghost" data-s="wan" onclick="apiScope(this)">外网</button>
+  <div class="panel">
+    <div class="empty-box">
+      <div style="font-size:40px"><svg class="ico"><use href="#ico-link"/></svg></div>
+      <div class="hint" style="margin:12px 0 16px">接口打印功能正在开发中，敬请期待</div>
+      <span class="tag printed">正在开发</span>
     </div>
-    <div class="hint">数据 POST 给本机/内网/外网接口即可发起静默打印，可指定打印机。本机、内网端口可在【系统设置】-【高级设置】修改。</div>
-    <pre id="api-body"></pre>
-  </div>
-  <div class="panel"><h2>调用示例</h2>
-<pre>curl -X POST http://本机IP:10081/print \
-  -H "Content-Type: application/json" \
-  -d '{"base64":"JVBERi0...","copies":1}'</pre>
-    <div class="hint">Word/Excel 等文档请先转 PDF（Lite 版暂只支持 PDF 与图片）。</div>
   </div>
 </div>
 
 <!-- 本机打印 -->
 <div class="view" id="v-local">
-  <!-- 二级入口 -->
+  <!-- 二级入口（左上角并排） -->
   <div id="v-local-home">
-    <div class="pagehead"><h1>本机打印</h1></div>
-    <div class="cards">
-      <div class="card entrycard" onclick="localSub('normal')"><div class="label"><svg class="ico"><use href="#ico-file"/></svg> 普通打印</div><div class="value" style="font-size:16px">选择文件快速打印 <span class="arrow">›</span></div></div>
-      <div class="card entrycard" onclick="localSub('priced')"><div class="label"><svg class="ico"><use href="#ico-dollar"/></svg> 计价打印</div><div class="value" style="font-size:16px">自动计价并打印 <span class="arrow">›</span></div></div>
-      <div class="card entrycard" onclick="switchView('idphoto')"><div class="label"><svg class="ico"><use href="#ico-image"/></svg> 证件排版</div><div class="value" style="font-size:16px">快速制证排版打印 <span class="arrow">›</span></div></div>
+    <div class="pagehead"><h1>本机打印</h1>
+      <div class="seg" id="local-tabs">
+        <button class="on" data-s="normal" onclick="localSub('normal')">普通打印</button>
+        <button data-s="priced" onclick="localSub('priced')">计价打印</button>
+        <button data-s="idphoto" onclick="localSub('idphoto')">证件排版</button>
+      </div>
     </div>
   </div>
   <!-- 普通 / 计价打印 -->
@@ -799,10 +865,7 @@ button.btn-disabled{background:#e5e7eb !important;color:#9ca3af !important;borde
         <div class="ip-cp-bottom">
           <div class="ip-cp-preview" id="ip-cp-preview" title="预览"><i id="ip-cp-preview-fill"></i></div>
           <div class="ip-cp-hex-row">
-            <input type="text" id="ip-cp-hex" class="ip-cp-hex" maxlength="7" spellcheck="false" autocomplete="off" title="色值（支持手动输入 #RRGGBB）">
-            <label class="ip-cp-alpha-label">透明</label>
-            <input type="number" id="ip-cp-alpha-num" class="ip-cp-alpha-num" min="0" max="100" step="1" title="透明度 0~100">
-            <span class="ip-cp-alpha-unit">%</span>
+            <input type="text" id="ip-cp-hex" class="ip-cp-hex" maxlength="18" spellcheck="false" autocomplete="off" title="色值（支持手动输入 rgb(r,g,b) 或 #RRGGBB）">
           </div>
           <div class="grow"></div>
           <button type="button" class="ip-cp-clear" onclick="ipCpClear()">清空</button>
@@ -813,11 +876,11 @@ button.btn-disabled{background:#e5e7eb !important;color:#9ca3af !important;borde
   </div>
 </div>
 
-<!-- 打印队列 / 日志 -->
+<!-- 打印日志 -->
 <div class="view" id="v-logs">
-  <div class="pagehead"><h1>打印队列 / 日志</h1>
+  <div class="pagehead"><h1>打印日志</h1>
     <div class="row">
-      <select id="o-payfilter" onchange="loadOrders()">
+      <select id="o-payfilter" onchange="loadOrders(1)">
         <option value="">全部支付</option><option value="unpaid">待支付</option><option value="paid">待对账</option><option value="confirmed">已确认</option>
       </select>
       <button class="ghost" onclick="loadOrders()">刷新</button>
@@ -830,16 +893,34 @@ button.btn-disabled{background:#e5e7eb !important;color:#9ca3af !important;borde
     <button class="ghost" data-st="printed" onclick="queueTab(this)">已打印</button>
     <button class="ghost" data-st="rejected" onclick="queueTab(this)">已拒绝</button>
   </div>
-  <div class="panel"><div style="overflow-x:auto"><table><thead><tr><th>取件码</th><th>文件</th><th>来源</th><th>打印机</th><th>份数</th><th>横版</th><th>颜色</th><th>单双面</th><th>纸张</th><th>金额</th><th>支付</th><th>状态</th><th>退款</th><th>备注</th><th>时间</th><th>操作</th></tr></thead><tbody id="o-list"></tbody></table></div></div>
+  <div class="panel">
+    <div style="overflow-x:auto"><table><thead><tr><th>名称</th><th>来源</th><th>打印机</th><th>份数</th><th>模板</th><th>双面</th><th>页码</th><th>彩色</th><th>纸张</th><th>IP</th><th>创建时间</th><th>操作</th></tr></thead><tbody id="o-list"></tbody></table></div>
+    <!-- 统一分页：左下总数 + 每页条数 + 前进后退 + 跳转 -->
+    <div class="pager">
+      <div class="pager-left"><span class="hint" id="o-total">共 0 条</span>
+        <select id="o-pagesize" onchange="loadOrders(1)">
+          <option value="10">10 条/页</option><option value="20">20 条/页</option><option value="50">50 条/页</option><option value="100">100 条/页</option>
+        </select>
+      </div>
+      <div class="pager-right">
+        <button class="ghost" id="o-prev" onclick="loadOrders(orderPage-1)">上一页</button>
+        <span class="hint" id="o-pageinfo"></span>
+        <button class="ghost" id="o-next" onclick="loadOrders(orderPage+1)">下一页</button>
+        <span class="hint">前往</span><input type="number" id="o-goto" min="1" style="width:52px" onkeydown="if(event.key==='Enter')gotoOrderPage()"><span class="hint">页</span>
+      </div>
+    </div>
+  </div>
 </div>
 
-<!-- 店铺管理（自助打印：开店后概览 + 店铺设置，复刻原版 self/data + self/config） -->
+<!-- 店铺管理（自助打印：店铺概况/店铺设置/一机一码/订单明细） -->
 <div class="view" id="v-shop">
   <div class="pagehead"><h1>自助打印 · 店铺</h1>
     <div class="row">
       <div class="seg" id="shop-tabs">
-        <button class="on" data-tab="data" onclick="shopTab('data')">开店后概览</button>
+        <button class="on" data-tab="data" onclick="shopTab('data')">店铺概况</button>
         <button data-tab="config" onclick="shopTab('config')">店铺设置</button>
+        <button data-tab="machine" onclick="shopTab('machine')">一机一码</button>
+        <button data-tab="orders" onclick="shopTab('orders')">订单明细</button>
       </div>
       <button class="ghost" onclick="loadShop()">刷新</button>
     </div>
@@ -996,7 +1077,45 @@ button.btn-disabled{background:#e5e7eb !important;color:#9ca3af !important;borde
     </div>
 
     <div class="panel">
+      <h2>取件码</h2>
+      <div class="row">
+        <label>启用取件码</label>
+        <label class="switch"><input type="checkbox" id="sc-pickup"><i></i></label>
+        <span class="hint" style="margin:0">关闭后全局取消取件码（顾客上传后直接打印，无需凭码取件）。本机打印/内部打印不受此开关影响。</span>
+      </div>
+    </div>
+
+    <div class="panel">
       <button style="width:100%;padding:12px" onclick="saveShopConfig()">确定</button>
+    </div>
+  </div>
+
+  <!-- 一机一码（machine）：收费渠道，每台打印机一个付费扫码入口 -->
+  <div id="shop-machine" class="hidden">
+    <div class="panel">
+      <div class="row" style="justify-content:space-between">
+        <h2>一机一码</h2>
+        <button onclick="addMachine()">＋ 添加设备</button>
+      </div>
+      <div class="hint" style="margin:8px 0">每台打印机生成一个专属二维码，顾客扫码选择该打印机付费打印（跳过选打印机步骤）。</div>
+      <div id="machine-list"></div>
+    </div>
+  </div>
+
+  <!-- 订单明细（orders） -->
+  <div id="shop-orders" class="hidden">
+    <div class="panel">
+      <div class="row" style="justify-content:space-between">
+        <h2>订单明细</h2>
+        <div class="row"><button class="ghost" onclick="loadShopOrders()">刷新</button><button class="ghost" onclick="exportShopOrders()">导出</button></div>
+      </div>
+      <div style="overflow-x:auto"><table><thead><tr>
+        <th>订单号</th><th>类型</th><th>打印机</th><th>纸张</th><th>横竖</th><th>双面</th><th>页码</th><th>彩色</th><th>文档页数</th><th>计费页数</th><th>打印份数</th><th>装订要求</th><th>顾客备注</th><th>商家备注</th><th>操作</th>
+      </tr></thead><tbody id="shop-orders-list"></tbody></table></div>
+      <div class="pager">
+        <div class="pager-left"><span class="hint" id="shop-o-total">共 0 条</span></div>
+        <div class="pager-right"><button class="ghost" id="shop-o-prev" onclick="loadShopOrders(shopOrderPage-1)">上一页</button><span class="hint" id="shop-o-pageinfo"></span><button class="ghost" id="shop-o-next" onclick="loadShopOrders(shopOrderPage+1)">下一页</button></div>
+      </div>
     </div>
   </div>
 </div>
@@ -1008,14 +1127,6 @@ button.btn-disabled{background:#e5e7eb !important;color:#9ca3af !important;borde
   </div>
   <div class="panel"><h2>已保存打印机</h2>
     <div style="overflow-x:auto"><table><thead><tr><th>名称 / 型号</th><th>IP</th><th>端口</th><th>协议</th><th>在线状态</th><th>启用</th><th>备注</th><th>操作</th></tr></thead><tbody id="p-list"></tbody></table></div>
-  </div>
-</div>
-
-<!-- 网络设备 -->
-<div class="view" id="v-devices">
-  <div class="pagehead"><h1>网络设备</h1></div>
-  <div class="panel"><h2>已接入设备</h2>
-    <div style="overflow-x:auto"><table><thead><tr><th>IP</th><th>状态</th><th>操作</th></tr></thead><tbody id="d-list"></tbody></table></div>
   </div>
 </div>
 
@@ -1036,6 +1147,7 @@ button.btn-disabled{background:#e5e7eb !important;color:#9ca3af !important;borde
 <!-- 系统设置 -->
 <div class="view" id="v-settings">
   <div class="pagehead"><h1>系统设置</h1></div>
+
   <div class="panel"><h2>收款与计价</h2>
     <div class="row"><label>支付模式</label>
       <select id="s-mode"><option value="trust">信任模式（付款即发码）</option><option value="review">审核模式（确认后发码）</option></select>
@@ -1050,32 +1162,55 @@ button.btn-disabled{background:#e5e7eb !important;color:#9ca3af !important;borde
     </div>
     <button class="mt" onclick="saveBilling()">保存设置</button>
   </div>
-  <div class="panel"><h2>打印队列与内部通道</h2>
+
+  <div class="panel"><h2>打印队列</h2>
     <div class="row">
       <label>队列审核</label>
       <select id="s-review" style="width:200px"><option value="off">关闭（顾客自行取件打印）</option><option value="on">开启（上传后需管理员允许打印）</option></select>
     </div>
-    <div class="row mt"><label>内部通道链接</label><input type="text" id="s-internal" style="flex:1" readonly><button class="ghost" onclick="copyInternal()">复制链接</button></div>
-    <div class="row mt">
-      <img id="s-internal-qr" style="width:120px;height:120px;border:1px solid var(--border);border-radius:8px" alt="内部通道二维码">
-      <div>
-        <div class="hint">店员扫码即可免付款直接打印（纸质单据、内部文件等）。<br>请勿对外分享；泄露可点下方重置。</div>
-        <button class="danger mt" onclick="resetInternal()">重置通道码</button>
-      </div>
-    </div>
     <button class="mt" onclick="saveQueueSettings()">保存队列设置</button>
   </div>
-  <div class="panel"><h2>访问令牌（Access Token）</h2>
-    <div class="row"><input type="text" id="s-token" style="flex:1" placeholder="与服务端 OP_SERVER_TOKEN 保持一致"><button onclick="saveToken()">保存令牌</button></div>
-    <div class="hint">服务端设置 OP_SERVER_TOKEN 后，管理接口需携带此令牌。令牌仅保存在浏览器本地（localStorage），用于访问当前后台。</div>
+
+  <div class="panel"><h2>运行与存储</h2>
+    <div class="row"><label>运行端口</label><input type="number" id="s-port" min="1" max="65535" style="width:110px" placeholder="10081"><span class="hint">修改后需重启服务生效</span></div>
+    <div class="row mt"><label>文档存储路径</label><input type="text" id="s-datadir" style="flex:1" readonly placeholder="/data"><button class="ghost" onclick="copyDataDir()">复制</button></div>
+    <div class="row mt"><label>系统操作</label>
+      <button class="warn" onclick="sysRestart()">重启服务</button>
+      <button class="danger" onclick="sysShutdown()">关闭服务</button>
+    </div>
   </div>
-  <div class="panel"><h2>界面主题色</h2>
-    <div class="row">
-      <div class="theme-swatches" id="theme-swatches"></div>
-      <input type="color" id="theme-custom" value="#2563eb" onchange="setTheme(this.value, true)" title="自定义颜色">
+
+  <div class="panel"><h2>锁屏广告</h2>
+    <div class="row"><label>启用锁屏广告</label><label class="switch"><input type="checkbox" id="s-lockad"><i></i></label></div>
+    <div class="row mt"><label>广告文案</label><input type="text" id="s-lockad-text" style="flex:1" placeholder="显示在锁屏上的广告文字"></div>
+    <button class="mt" onclick="saveLockAd()">保存广告设置</button>
+  </div>
+
+  <div class="panel"><h2>外观与语言</h2>
+    <div class="row"><label>语言</label>
+      <select id="s-lang" onchange="saveLang()"><option value="zh-CN">简体中文</option><option value="en">English</option></select>
+    </div>
+    <div class="row mt"><label>昼夜模式</label>
+      <button class="ghost" id="s-dark-toggle" onclick="toggleDarkMode()"><svg class="ico"><use href="#ico-moon"/></svg> <span id="s-dark-text">浅色</span></button>
+    </div>
+    <div class="row mt"><label>文字字号</label>
+      <div class="seg" id="s-fontsize">
+        <button data-s="small" onclick="setFontSize('small')">小</button>
+        <button data-s="medium" onclick="setFontSize('medium')">中</button>
+        <button data-s="large" onclick="setFontSize('large')">大</button>
+      </div>
+    </div>
+    <div class="row mt"><label>配色设置</label>
+      <button type="button" class="ip-cbtn" onclick="openThemePicker()"><span class="ip-cbtn-swatch" id="s-theme-swatch" style="background:#2563eb"></span></button>
+      <span class="hint" id="s-theme-val">#2563eb</span>
       <button class="ghost" onclick="setTheme('', false)">恢复默认</button>
     </div>
-    <div class="hint">主题色仅保存在浏览器本地，立即生效。选择后全局按钮、选中态、强调色统一为该颜色（单色系）。</div>
+  </div>
+
+  <div class="panel"><h2>网络与访问</h2>
+    <div class="row"><label>外网地址</label><input type="text" id="s-wan-url" style="flex:1" placeholder="如 http://your.domain:10081" onchange="saveWanUrl()"><button class="ghost" onclick="saveWanUrl()">保存</button></div>
+    <div class="hint">填写内网穿透/公网域名后，用于生成「外网入口」二维码。留空则外网二维码与内网一致。</div>
+    <div class="row mt"><label>访问令牌</label><input type="text" id="s-token" style="flex:1" placeholder="与服务端 OP_SERVER_TOKEN 保持一致"><button onclick="saveToken()">保存令牌</button></div>
   </div>
 </div>
 
@@ -1085,15 +1220,23 @@ button.btn-disabled{background:#e5e7eb !important;color:#9ca3af !important;borde
   <div class="panel"><h2>设备信息</h2><div id="acc-info"></div></div>
   <div class="panel"><h2>后台密码</h2>
     <div class="row">
-      <label>原密码</label><input type="password" id="a-opw" placeholder="未设置过则留空">
+      <label>原密码</label><input type="password" id="a-opw" placeholder="默认 admin">
       <label>新密码</label><input type="password" id="a-npw" placeholder="留空=清除密码">
       <button onclick="savePassword()">保存密码</button>
     </div>
-    <div class="hint" id="a-pw-hint">设置后台密码后，访问管理页需登录（预留）。留空新密码可清除密码。</div>
+    <div class="hint" id="a-pw-hint">默认账号 admin / admin。修改后下次登录用新密码。</div>
   </div>
   <div class="panel"><h2>外网接口 secret_key</h2>
     <div class="row"><input type="text" id="a-secret" style="flex:1" readonly placeholder="未设置"><button class="ghost" onclick="resetSecret()">生成新 secret_key</button></div>
     <div class="hint">secret_key 用于外网接口打印鉴权（/print 请求里的 secret_key 字段）。生成后需重启容器生效（OP_SERVER_TOKEN）。</div>
+  </div>
+  <div class="panel"><h2>入口二维码</h2>
+    <div class="row" style="gap:24px;align-items:flex-start">
+      <div class="air-qr-box"><img id="acc-qr-customer" style="width:130px;height:130px;border:1px solid var(--border);border-radius:8px" alt="顾客入口二维码"><div class="hint">顾客自助打印入口</div></div>
+      <div class="air-qr-box"><img id="acc-qr-internal" style="width:130px;height:130px;border:1px solid var(--border);border-radius:8px" alt="内部通道二维码"><div class="hint">内部通道（店员免码直打）</div></div>
+    </div>
+    <div class="row mt"><label>内部通道链接</label><input type="text" id="acc-internal-url" style="flex:1" readonly><button class="ghost" onclick="copyInternal()">复制</button></div>
+    <div class="row mt"><button class="danger" onclick="resetInternal()">重置通道码</button></div>
   </div>
 </div>
 </main>
@@ -1109,11 +1252,41 @@ async function api(u,o){
   o.headers = Object.assign({}, o.headers, {'X-Server-Token': getToken()});
   const resp = await fetch(u,o);
   if (resp.status === 401) {
-    alert('访问令牌无效或未设置，请在「系统设置」页配置访问令牌（与服务端 OP_SERVER_TOKEN 一致）');
+    showLogin();
     return {code: 401, error: '未授权'};
   }
   return resp.json();
 }
+
+/* 登录 */
+function showLogin(){
+  $('login-mask').style.display = 'flex';
+  $('login-err').textContent = '';
+}
+function hideLogin(){
+  $('login-mask').style.display = 'none';
+}
+async function doLogin(){
+  const username = $('login-user').value.trim();
+  const password = $('login-pass').value;
+  $('login-err').textContent = '';
+  const resp = await fetch('/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username,password})});
+  const r = await resp.json();
+  if (resp.status !== 200 || r.code !== 0) {
+    $('login-err').textContent = r.error || '登录失败';
+    return;
+  }
+  localStorage.setItem(TOKEN_KEY, r.data.token);
+  hideLogin();
+  // 登录后刷新当前视图数据
+  const cur = document.querySelector('.view.on');
+  if (cur) switchView(cur.id.replace('v-',''));
+}
+document.addEventListener('DOMContentLoaded', ()=>{
+  // 脚本在 body 末尾执行，此处兜底：若无 token 且尚未显示登录框，则显示
+  if (!getToken() && $('login-mask').style.display !== 'flex') showLogin();
+});
+$('login-pass').addEventListener('keydown', e=>{ if(e.key==='Enter') doLogin(); });
 
 /* 导航 */
 document.querySelectorAll('#nav a').forEach(a => a.onclick = () => switchView(a.dataset.v));
@@ -1121,7 +1294,7 @@ function switchView(v){
   document.querySelectorAll('#nav a').forEach(x=>x.classList.toggle('on', x.dataset.v===v));
   document.querySelectorAll('.view').forEach(x=>x.classList.remove('on'));
   const el=$('v-'+v); if(el) el.classList.add('on');
-  ({home:loadHome, air:loadShares, logs:loadOrders, devices:loadDevices, settings:loadBilling, account:loadAccount, printers:loadPrinters, storage:loadStorage, local:loadLocal, idphoto:ipShow, api:loadApi, shop:loadShop})[v]?.();
+  ({home:loadHome, air:loadShares, logs:loadOrders, settings:loadBilling, account:loadAccount, printers:loadPrinters, storage:loadStorage, local:loadLocal, idphoto:ipShow, shop:loadShop})[v]?.();
 }
 
 /* 首页 */
@@ -1314,6 +1487,22 @@ let airPrinterCache=[];         // 全部打印机
 let airFormatsList=[];
 let airLandscape=false;
 let airSelCodes=new Set();      // 列表页多选
+let airScopeVal='lan';          // 内网/外网
+
+// 网络打印主 Tab（隔空分享 / 网络设备）
+function npTab(t){
+  document.querySelectorAll('.np-tabs button').forEach(b=>b.classList.toggle('on', b.dataset.t===t));
+  $('air-list-view').classList.toggle('hidden', t!=='share');
+  $('air-device-view').classList.toggle('hidden', t!=='device');
+  // 分享列表页进入时隐藏编辑/详情
+  if(t==='share'){ $('air-edit-view').classList.add('hidden'); $('air-detail-view').classList.add('hidden'); }
+  if(t==='device') loadDevices();
+}
+function airScope(s){
+  airScopeVal = s;
+  document.querySelectorAll('#a-scope button').forEach(b=>b.classList.toggle('on', b.dataset.s===s));
+  airGoPage(1);
+}
 
 const AIR_FORMAT_GROUPS = [
   {name:'图片', items:['jpg','jpeg','png','gif','webp','bmp']},
@@ -1324,6 +1513,7 @@ function $id(id){ return document.getElementById(id); }
 
 async function loadShares(){
   document.getElementById('air-list-view').classList.remove('hidden');
+  document.getElementById('air-device-view').classList.add('hidden');
   document.getElementById('air-edit-view').classList.add('hidden');
   document.getElementById('air-detail-view').classList.add('hidden');
   airSelCodes.clear(); airRefreshBatch();
@@ -1342,33 +1532,34 @@ async function loadShares(){
     $id('a-list').innerHTML = '<div class="hint" style="text-align:center;padding:40px 0;font-size:15px">创建隔空打印，快速尽情分享</div>';
     return;
   }
-  $id('a-list').innerHTML = list.map(s=>{
+  $id('a-list').innerHTML = `<div class="air-grid">` + list.map(s=>{
     const printers = (s.printer_list||[]).map(p=>p.name).join('、') || s.printer || '未设置';
     const usedMax = s.max_times>0 ? `${s.used_times}/${s.max_times}` : `${s.used_times}/不限`;
     const dayMax = s.day_limit>0 ? `每日 ${s.day_used}/${s.day_limit}` : '';
-    const expire = s.expire_at>0 ? `过期 ${ts(s.expire_at)}` : '永久有效';
     const stTag = s.enabled ? '<span class="tag confirmed">启用</span>' : '<span class="tag unpaid">停用</span>';
-    return `<div class="air-card">
+    return `<div class="air-card" onclick="airDetail('${s.code}')">
       <div class="air-card-head">
-        <label class="air-check"><input type="checkbox" data-code="${s.code}" onchange="airToggleSel('${s.code}',this.checked)"></label>
-        <div class="air-card-title">
-          <b>${esc(s.name)}</b> <span class="tag printed">${s.code}</span> ${stTag}
-        </div>
-        <div class="air-card-switch"><label class="switch"><input type="checkbox" ${s.enabled?'checked':''} onchange="airToggleStatus('${s.code}',this.checked)"><i></i></label></div>
+        <label class="air-card-check" onclick="event.stopPropagation()"><input type="checkbox" data-code="${s.code}" onchange="airToggleSel('${s.code}',this.checked)"></label>
+        <div class="air-card-icon"><svg class="ico"><use href="#ico-printer"/></svg></div>
+        <div class="air-card-title"><b>${esc(s.name)}</b></div>
+        <div class="air-card-switch" onclick="event.stopPropagation()"><label class="switch"><input type="checkbox" ${s.enabled?'checked':''} onchange="airToggleStatus('${s.code}',this.checked)"><i></i></label></div>
       </div>
       <div class="air-card-body">
+        <div class="air-card-row"><span class="air-card-label">打印次数</span><span class="air-card-used">${s.used_times}</span></div>
         <div class="air-card-row"><span class="air-card-label">打印机</span><span>${esc(printers)}</span></div>
-        <div class="air-card-row"><span class="air-card-label">已打印</span><span>${usedMax}${dayMax?'　'+dayMax:''}</span></div>
-        <div class="air-card-row"><span class="air-card-label">有效期</span><span>${expire}</span></div>
-        <div class="air-card-row"><span class="air-card-label">口令</span><span>${s.status_pin?(s.password?'已开启':'已开启(空)'):'未开启'}</span></div>
       </div>
-      <div class="air-card-foot">
-        <button class="ghost" onclick="airDetail('${s.code}')">详情</button>
-        <button class="ghost" onclick="airEdit('${s.code}')">编辑</button>
-        <button class="danger" onclick="delShare('${s.code}')">删除</button>
+      ${stTag}
+      <div class="air-card-overlay">
+        <div class="row">
+          <button class="ghost" onclick="event.stopPropagation();airDetail('${s.code}')">管理</button>
+        </div>
+        <div class="row">
+          <button class="ghost" onclick="event.stopPropagation();airEdit('${s.code}')">编辑</button>
+          <button class="danger" onclick="event.stopPropagation();delShare('${s.code}')">删除</button>
+        </div>
       </div>
     </div>`;
-  }).join('');
+  }).join('') + `</div>`;
 }
 
 function airSetLimit(){ airLimit = +$id('a-limit').value; airGoPage(1); }
@@ -1388,11 +1579,12 @@ async function airBatchDelete(){
 }
 async function delShare(c){ if(!confirm('删除分享 '+c+'？'))return; await api('/api/air/delete',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code:c})}); loadShares(); }
 
-function airBackToList(){ loadShares(); }
+function airBackToList(){ $('air-device-view').classList.add('hidden'); loadShares(); }
 
 /* —— 编辑 —— */
 async function airEdit(code){
   document.getElementById('air-list-view').classList.add('hidden');
+  document.getElementById('air-device-view').classList.add('hidden');
   document.getElementById('air-detail-view').classList.add('hidden');
   document.getElementById('air-edit-view').classList.remove('hidden');
 
@@ -1547,9 +1739,11 @@ async function airSave(){
 }
 
 /* —— 详情 —— */
+let airAuditTabVal='all';
 async function airDetail(code){
   airDetailCode = code;
   document.getElementById('air-list-view').classList.add('hidden');
+  document.getElementById('air-device-view').classList.add('hidden');
   document.getElementById('air-edit-view').classList.add('hidden');
   document.getElementById('air-detail-view').classList.remove('hidden');
 
@@ -1558,27 +1752,55 @@ async function airDetail(code){
   if (!sh) { alert('分享不存在'); airBackToList(); return; }
 
   $id('a-detail-name').textContent = sh.name + ' · 详情';
-  $id('a-d-code').textContent = sh.code;
   $id('a-d-enabled').checked = !!sh.enabled;
   $id('a-d-used').textContent = sh.used_times||0;
-  $id('a-d-max').textContent = sh.max_times>0 ? sh.max_times : '不限';
+  $id('a-d-created').textContent = sh.created_at ? ts(sh.created_at) : '-';
   const url = publicBase + '/air/' + sh.code;
-  $id('a-d-url').value = url;
-  $id('a-d-qr').src = '/api/qr?content=' + encodeURIComponent(url);
+  // 内外网二维码（外网地址来自系统设置，缺省=同内网）
+  const wanBase = window.__wanBase || publicBase;
+  $id('a-d-qr-lan').src = '/api/qr?content=' + encodeURIComponent(url);
+  $id('a-d-qr-wan').src = '/api/qr?content=' + encodeURIComponent(wanBase + '/air/' + sh.code);
 
   const printers = (sh.printer_list||[]).map(p=>p.name + (p.paper_size&&p.paper_size.length?'('+p.paper_size.join('/')+')':'')).join('、') || sh.printer || '-';
   const meta = [
-    '🖨️ 打印机：' + esc(printers),
-    '🔒 口令：' + (sh.status_pin ? (sh.password?'已开启':'已开启(空)') : '未开启'),
-    '📄 格式：' + (sh.formats&&sh.formats.length?sh.formats.map(f=>'.'+f).join(' '):'全部'),
-    '🔁 每日上限：' + (sh.day_limit>0 ? sh.day_used+'/'+sh.day_limit : '不限'),
-    '✅ 审核：' + (sh.audit?'开启':'关闭'),
-    '⏰ 过期：' + (sh.expire_at>0 ? ts(sh.expire_at) : '永久有效'),
+    '打印机：' + esc(printers),
+    '口令：' + (sh.status_pin ? (sh.password?'已开启':'已开启(空)') : '未开启'),
+    '格式：' + (sh.formats&&sh.formats.length?sh.formats.map(f=>'.'+f).join(' '):'全部'),
+    '每日上限：' + (sh.day_limit>0 ? sh.day_used+'/'+sh.day_limit : '不限'),
+    '审核：' + (sh.audit?'开启':'关闭'),
+    '过期：' + (sh.expire_at>0 ? ts(sh.expire_at) : '永久有效'),
   ].join('<br>');
   $id('a-d-meta').innerHTML = meta;
 
+  airAuditTabVal='all';
+  document.querySelectorAll('#a-audit-tabs button').forEach(b=>b.classList.toggle('on', b.dataset.st==='all'));
   await airLoadTrend(7);
   await airLoadAudit(code);
+}
+
+function airAuditTab(st){
+  airAuditTabVal = st;
+  document.querySelectorAll('#a-audit-tabs button').forEach(b=>b.classList.toggle('on', b.dataset.st===st));
+  airLoadAudit(airDetailCode);
+}
+
+function airDownloadApi(){
+  // 下载接口文件：分享码 + 上传接口说明
+  const txt = '隔空打印分享码：' + airDetailCode + '\n上传接口：POST ' + publicBase + '/air/upload';
+  const blob = new Blob([txt], {type:'text/plain'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'share_'+airDetailCode+'.txt';
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+
+function airDownloadTrend(){
+  const cv = $id('a-trend-canvas');
+  const a = document.createElement('a');
+  a.href = cv.toDataURL('image/png');
+  a.download = 'trend_'+airDetailCode+'.png';
+  a.click();
 }
 
 let airTrendDaysVal = 7;
@@ -1634,13 +1856,18 @@ function drawAirTrend(data){
 
 async function airLoadAudit(code){
   const wrap = $id('a-audit-list');
-  // 取所有 pending 且属于该分享的订单
   const r = await api('/api/orders');
-  const list = (r.data||[]).filter(o=>o.code===code && o.status==='pending');
-  if (!list.length) { wrap.innerHTML = '<div class="hint">暂无待审核任务</div>'; return; }
-  wrap.innerHTML = '<div style="overflow-x:auto"><table><thead><tr><th>文件</th><th>打印机</th><th>份数</th><th>上传时间</th><th>操作</th></tr></thead><tbody>' +
-    list.map(o=>`<tr><td>${esc(o.filename||'-')}</td><td>${esc(o.printer||'-')}</td><td>${o.copies||1}</td><td>${ts(o.created_at)}</td>
-      <td><button class="ok" onclick="airApprove('${o.id}')">允许打印</button><button class="danger" onclick="airReject('${o.id}')">拒绝</button></td></tr>`).join('') + '</tbody></table></div>';
+  const all = (r.data||[]).filter(o=>o.code===code);
+  const list = airAuditTabVal==='all' ? all : all.filter(o=>o.status===airAuditTabVal);
+  if (!list.length) { wrap.innerHTML = '<div class="hint">暂无'+(airAuditTabVal==='all'?'':'该状态')+'任务</div>'; return; }
+  wrap.innerHTML = '<div style="overflow-x:auto"><table><thead><tr><th>文件</th><th>打印机</th><th>份数</th><th>状态</th><th>上传时间</th><th>操作</th></tr></thead><tbody>' +
+    list.map(o=>{
+      const stTxt = {pending:'待审核',printed:'已打印',failed:'失败',rejected:'已拒绝'}[o.status]||o.status;
+      const ops = o.status==='pending'
+        ? `<button class="ok" onclick="airApprove('${o.id}')">允许打印</button><button class="danger" onclick="airReject('${o.id}')">拒绝</button>`
+        : (o.status==='rejected' ? '<span class="hint">已拒绝</span>' : '<span class="hint">已打印</span>');
+      return `<tr><td>${esc(o.filename||'-')}</td><td>${esc(o.printer||'-')}</td><td>${o.copies||1}</td><td>${stTxt}</td><td>${ts(o.created_at)}</td><td>${ops}</td></tr>`;
+    }).join('') + '</tbody></table></div>';
 }
 async function airApprove(id){ await airReview(id, 'approve'); }
 async function airReject(id){ await airReview(id, 'reject'); }
@@ -1714,6 +1941,7 @@ async function loadLocal(){
   }catch(e){}
 }
 function localSub(t){
+  if(t==='idphoto'){ switchView('idphoto'); return; }
   $('v-local-home').classList.add('hidden');
   if(t==='priced'){
     $('v-local-normal').classList.add('hidden');
@@ -1927,34 +2155,59 @@ function queueTab(btn){
     b.style.background=on?'var(--pri)':'';
     b.style.color=on?'#fff':'';
   });
-  loadOrders();
+  loadOrders(1);
 }
 const srcName = m => ({internal:'内部通道',interface:'接口打印',air:'隔空打印',wechat:'扫码支付',alipay:'扫码支付',cash:'现金'}[m]||'顾客扫码');
 const stTag = s => ({pending:'待审核',printed:'已打印',failed:'失败',rejected:'已拒绝'}[s]||s);
-async function loadOrders(){
+let orderPage=1, orderPageSize=20;
+async function loadOrders(page){
+  orderPage = page || orderPage;
   const list=(await api('/api/queue?status='+encodeURIComponent(queueStatus)+'&pay_status='+encodeURIComponent($('o-payfilter').value))).data||[];
-  $('o-list').innerHTML=list.map(o=>{
+  orderPageSize = +($('o-pagesize')?.value || 20);
+  const total = list.length;
+  const pages = Math.max(1, Math.ceil(total/orderPageSize));
+  if (orderPage > pages) orderPage = pages;
+  if (orderPage < 1) orderPage = 1;
+  const start = (orderPage-1)*orderPageSize;
+  const pageList = list.slice(start, start+orderPageSize);
+  // 分页信息
+  $('o-total').textContent = `共 ${total} 条`;
+  $('o-pageinfo').textContent = `${orderPage}/${pages} 页`;
+  $('o-goto').max = pages;
+  $('o-prev').disabled = orderPage<=1;
+  $('o-next').disabled = orderPage>=pages;
+  $('o-prev').classList.toggle('btn-disabled', orderPage<=1);
+  $('o-next').classList.toggle('btn-disabled', orderPage>=pages);
+  $('o-list').innerHTML=pageList.map(o=>{
     let ops=`<button class="ghost" onclick="downloadOrder('${o.id}','${escAttr(o.filename||'download')}')">下载</button>`;
     // 支付按钮：已确认后不再显示操作
     if(o.pay_status==='unpaid') ops+=`<button class="ghost" onclick="payOp('${o.id}','paid')">标记已付</button>`;
     else if(o.pay_status==='paid') ops+=`<button class="ghost" onclick="payOp('${o.id}','confirm')">确认到账</button>`;
-    // 队列审核按钮：已处理（已打印/已拒绝）置灰
+    // 队列审核按钮：已拒绝不显示"允许打印"
     if(o.status==='pending'||o.status==='failed'){
       ops+=`<button class="ok" onclick="queueOp('${o.id}','approve')">允许打印</button><button class="danger" onclick="queueOp('${o.id}','reject')">拒绝</button>`;
     }else if(o.status==='rejected'){
-      ops+=`<button class="ok" onclick="queueOp('${o.id}','approve')">允许打印</button><button class="btn-disabled" disabled>已拒绝</button>`;
+      ops+=`<button class="btn-disabled" disabled>已拒绝</button>`;
     }else if(o.status==='printed'){
-      ops+=`<button class="btn-disabled" disabled>已允许</button><button class="btn-disabled" disabled>已打印</button>`;
+      ops+=`<button class="btn-disabled" disabled>已打印</button>`;
     }
     // 退款 / 备注
     ops+= o.refund
       ? `<button class="warn" onclick="refundOp('${o.id}',false)">撤销退款</button>`
       : `<button class="warn" onclick="refundOp('${o.id}',true)">退款</button>`;
     ops+=`<button class="ghost" onclick="remarkOp('${o.id}')">备注</button>`;
-    const payTag={unpaid:'待支付',paid:'待对账',confirmed:'已确认',refunded:'已退款'}[o.pay_status];
-    const refundTag=o.refund?'<span class="tag unpaid">已退款</span>':'—';
-    return `<tr><td>${o.code||'-'}</td><td>${o.filename||''}</td><td>${srcName(o.pay_method)}</td><td>${o.printer||'-'}</td><td>${o.copies}</td><td>${o.landscape?'是':'否'}</td><td>${o.color?'彩色':'黑白'}</td><td>${o.duplex?'双面':'单面'}</td><td>${o.paper_size||''}</td><td>${o.amount>0?fmt(o.amount):'免费'}</td><td><span class="tag ${o.pay_status}">${payTag}</span></td><td><span class="tag ${o.status==='printed'?'confirmed':o.status==='rejected'?'unpaid':'paid'}">${stTag(o.status)}</span></td><td>${refundTag}</td><td>${esc(o.remark||'')}</td><td>${ts(o.created_at)}</td><td>${ops}</td></tr>`;
-  }).join('')||'<tr><td colspan=16 class="hint">暂无数据</td></tr>';
+    // 改价按钮（待审核/失败可改价；已打印不可改价）
+    if(o.status==='pending'||o.status==='failed'){
+      ops+=`<button class="ghost" onclick="priceOp('${o.id}','${o.amount||0}')">改价</button>`;
+    }
+    // 加急标记
+    const urgentTag = o.urgent ? `<span class="tag warn">加急</span> ` : '';
+    return `<tr><td>${urgentTag}${esc(o.filename||'-')}</td><td>${srcName(o.pay_method)}</td><td>${esc(o.printer||'-')}</td><td>${o.copies||1}</td><td>${esc(o.template||'-')}</td><td>${o.duplex?'双面':'单面'}</td><td>${esc(o.page_range||'-')}</td><td>${o.color?'彩色':'黑白'}</td><td>${esc(o.paper_size||'-')}</td><td>${esc(o.client_ip||'-')}</td><td>${ts(o.created_at)}</td><td>${ops}</td></tr>`;
+  }).join('')||'<tr><td colspan=12 class="hint">暂无数据</td></tr>';
+}
+function gotoOrderPage(){
+  const p=parseInt($('o-goto').value,10);
+  if(!isNaN(p)) loadOrders(p);
 }
 async function queueOp(id,act){
   const r=await api('/api/queue/'+id+'/'+act,{method:'POST',body:'{}'});
@@ -1973,6 +2226,16 @@ async function remarkOp(id){
   const v=prompt('订单备注：',cur);
   if(v===null)return;
   await api('/api/orders/'+id+'/remark',{method:'POST',body:'remark='+encodeURIComponent(v)});
+  loadOrders();
+}
+async function priceOp(id, curYuan){
+  const cur=(curYuan/100).toFixed(2);
+  const v=prompt('修改订单金额（元）：', cur);
+  if(v===null)return;
+  const amt=Math.round(parseFloat(v)*100);
+  if(isNaN(amt)||amt<0){ alert('金额无效'); return; }
+  const r=await api('/api/queue/'+id+'/price',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({amount:amt})});
+  if(r.code!==0)alert(r.error||'改价失败');
   loadOrders();
 }
 async function downloadOrder(id,fallback){
@@ -2001,21 +2264,33 @@ async function downloadOrder(id,fallback){
 }
 async function exportCSV(){
   const list=(await api('/api/queue')).data||[];
-  let csv='取件码,文件名,来源,打印机,纸张,份数,金额(元),支付状态,打印状态,时间\n';
-  list.forEach(o=>csv+=[o.code||'','"'+(o.filename||'')+'"',srcName(o.pay_method),'"'+(o.printer||'')+'"',o.paper_size||'',o.copies,(o.amount/100).toFixed(2),o.pay_status,o.status,ts(o.created_at)].join(',')+'\n');
-  const a=document.createElement('a');a.href='data:text/csv;charset=utf-8,\ufeff'+encodeURIComponent(csv);a.download='orders.csv';a.click();
+  let csv='名称,来源,打印机,份数,模板,双面,页码,彩色,纸张,IP,创建时间\n';
+  list.forEach(o=>csv+=['"'+(o.filename||'')+'"',srcName(o.pay_method),'"'+(o.printer||'')+'"',o.copies,o.template||'',o.duplex?'双面':'单面',o.page_range||'',o.color?'彩色':'黑白',o.paper_size||'',o.client_ip||'',ts(o.created_at)].join(',')+'\n');
+  const a=document.createElement('a');a.href='data:text/csv;charset=utf-8,\ufeff'+encodeURIComponent(csv);a.download='print_log.csv';a.click();
 }
 
 /* 设备 */
 async function loadDevices(){
   const d=(await api('/api/devices')).data||{};
   const banned=d.banned||[];
-  $('d-list').innerHTML=(d.devices||[]).map(ip=>{
+  $('d-list').innerHTML=(d.devices||[]).map(dev=>{
+    const ip=dev.ip||'';
+    const no=dev.dev_no||ip;
+    const remark=dev.remark||'';
     const b=banned.includes(ip);
-    return `<tr><td>${ip}</td><td><span class="tag ${b?'unpaid':'confirmed'}">${b?'已禁止':'正常'}</span></td><td>${b?`<button class="ok" onclick="dev('${ip}','activate')">激活</button>`:`<button class="danger" onclick="dev('${ip}','ban')">禁止</button>`}</td></tr>`;
-  }).join('')||'<tr><td colspan=3 class="hint">暂无设备记录</td></tr>';
+    return `<tr>
+      <td>${esc(ip)}</td>
+      <td>${esc(no)}</td>
+      <td><input type="text" value="${esc(remark)}" placeholder="备注" style="width:120px" onblur="devRemark('${esc(ip)}',this.value)"></td>
+      <td><span class="tag ${b?'unpaid':'confirmed'}">${b?'已禁止':'正常'}</span></td>
+      <td>${b?`<button class="ok" onclick="dev('${esc(ip)}','activate')">激活</button>`:`<button class="danger" onclick="dev('${esc(ip)}','ban')">禁止</button>`}</td>
+    </tr>`;
+  }).join('')||'<tr><td colspan=5 class="hint">暂无设备记录</td></tr>';
 }
 async function dev(ip,act){ await api('/api/devices/'+act,{method:'POST',body:'ip='+encodeURIComponent(ip)}); loadDevices(); }
+async function devRemark(ip, remark){
+  await api('/api/devices/update',{method:'POST',body:'ip='+encodeURIComponent(ip)+'&remark='+encodeURIComponent(remark)});
+}
 
 /* 店铺管理（自助打印：开店后概览 + 店铺设置，复刻原版 self/data + self/config） */
 let SHOP = {shop:null, overview:null, papers:[], printers:[], trendDays:7, trendChart:null};
@@ -2024,6 +2299,10 @@ function shopTab(tab){
   document.querySelectorAll('#shop-tabs button').forEach(b=>b.classList.toggle('on', b.dataset.tab===tab));
   $('shop-data').classList.toggle('hidden', tab!=='data');
   $('shop-config').classList.toggle('hidden', tab!=='config');
+  $('shop-machine').classList.toggle('hidden', tab!=='machine');
+  $('shop-orders').classList.toggle('hidden', tab!=='orders');
+  if(tab==='machine') loadMachines();
+  if(tab==='orders') loadShopOrders();
 }
 
 async function loadShop(){
@@ -2138,6 +2417,7 @@ function renderShopConfig(){
   $('sc-doc-status').checked=(s.doc_status===1);
   $('sc-photo-status').checked=(s.photo_status===1);
   $('sc-audit').checked=(s.audit_status===1);
+  $('sc-pickup').checked=(s.pickup_status!==0);
   fillPrinterSelect('sc-doc-printer', s.doc_printer);
   fillPrinterSelect('sc-photo-printer', s.photo_printer);
   renderShopAdvert();
@@ -2425,6 +2705,7 @@ async function saveShopConfig(){
     province, city, area, lng:$('sc-lng').value.trim(), lat:$('sc-lat').value.trim(),
     address:$('sc-address').value.trim(), logo:SHOP.shop.logo||'', qr:SHOP.shop.qr||'', banner:banners,
     audit_status:$('sc-audit').checked?1:0,
+    pickup_status:$('sc-pickup').checked?1:0,
     doc_status:docStatus, doc_printer:docPrinter, doc_paper:docPaper,
     photo_status:photoStatus, photo_printer:photoPrinter, photo_paper:photoPaper,
     black_single_status:1, black_duplex_status:1, color_single_status:1, color_duplex_status:1,
@@ -2436,6 +2717,94 @@ async function saveShopConfig(){
   await loadShop();
 }
 
+/* ---- 一机一码（收费渠道） ---- */
+let MACHINES=[];
+async function loadMachines(){
+  const d=(await api('/api/shop')).data||{};
+  MACHINES=d.machines||[];
+  renderMachines();
+}
+function renderMachines(){
+  const wrap=$('machine-list');
+  if(!MACHINES.length){ wrap.innerHTML='<div class="hint" style="text-align:center;padding:30px 0">暂无设备，点击右上角「添加设备」创建一机一码</div>'; return; }
+  wrap.innerHTML='<div style="display:flex;flex-direction:column;gap:10px">'+MACHINES.map(m=>{
+    const url=publicBase.replace(/\/+$/,'')+'/m/'+(m.code||'');
+    return `<div class="row" style="align-items:center;gap:14px;padding:10px;border:1px solid var(--border);border-radius:8px">
+      <img src="/api/qr?content=${encodeURIComponent(url)}" style="width:64px;height:64px;border:1px solid var(--border);border-radius:6px">
+      <div style="flex:1;min-width:0">
+        <div style="font-weight:600">${esc(m.name||'未命名设备')}</div>
+        <div class="hint" style="font-size:12px">${esc(m.ip||'')} ${esc(m.remark||'')}</div>
+        <div class="hint" style="font-size:12px">码：${esc(m.code||'')}</div>
+      </div>
+      <label class="switch"><input type="checkbox" ${m.enabled?'checked':''} onchange="toggleMachine('${m.id}',this.checked)"><i></i></label>
+      <button class="ghost" onclick="editMachine('${m.id}')">编辑</button>
+      <button class="danger" onclick="delMachine('${m.id}')">删除</button>
+    </div>`;
+  }).join('')+'</div>';
+}
+function addMachine(){ editMachine(''); }
+function editMachine(id){
+  const m=id?MACHINES.find(x=>x.id===id):null;
+  let ov=document.createElement('div');
+  ov.className='ov-mask'; ov.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:999;display:flex;align-items:center;justify-content:center';
+  ov.innerHTML=`<div style="background:#fff;border-radius:12px;width:480px;max-width:94vw;overflow:hidden">
+    <div style="padding:12px 16px;border-bottom:1px solid var(--border);font-weight:700">${m?'编辑设备':'添加设备'}</div>
+    <div style="padding:16px;display:flex;flex-direction:column;gap:12px">
+      <div class="row"><label>设备名称</label><input type="text" id="m-f-name" style="flex:1" value="${esc(m?.name||'')}" placeholder="如：前台打印机"></div>
+      <div class="row"><label>设备IP</label><input type="text" id="m-f-ip" style="flex:1" value="${esc(m?.ip||'')}" placeholder="如 192.168.1.50"></div>
+      <div class="row"><label>备注</label><input type="text" id="m-f-remark" style="flex:1" value="${esc(m?.remark||'')}"></div>
+    </div>
+    <div style="padding:12px 16px;border-top:1px solid var(--border);display:flex;justify-content:flex-end;gap:8px">
+      <button class="ghost" onclick="this.closest('.ov-mask').remove()">取消</button>
+      <button onclick="submitMachine('${id||''}')">确定</button>
+    </div>
+  </div>`;
+  document.body.appendChild(ov);
+}
+async function submitMachine(id){
+  const name=$('m-f-name').value.trim();
+  if(!name){ toast('设备名称不能为空','error'); return; }
+  const body={name, ip:$('m-f-ip').value.trim(), remark:$('m-f-remark').value.trim()};
+  if(id){ body.id=id; }
+  await api('/api/shop/machines',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  document.querySelector('.ov-mask').remove();
+  loadMachines();
+}
+async function delMachine(id){
+  if(!confirm('删除该设备？'))return;
+  await api('/api/shop/machines/'+id,{method:'DELETE'});
+  loadMachines();
+}
+async function toggleMachine(id, on){
+  await api('/api/shop/machines/'+id+'/toggle',{method:'POST',body:'enabled='+on});
+  loadMachines();
+}
+
+/* ---- 订单明细 ---- */
+let shopOrderPage=1;
+async function loadShopOrders(page){
+  shopOrderPage=page||shopOrderPage;
+  const list=(await api('/api/queue')).data||[];
+  const pages=Math.max(1,Math.ceil(list.length/20));
+  if(shopOrderPage>pages)shopOrderPage=pages;
+  if(shopOrderPage<1)shopOrderPage=1;
+  const start=(shopOrderPage-1)*20;
+  const pageList=list.slice(start,start+20);
+  $('shop-o-total').textContent=`共 ${list.length} 条`;
+  $('shop-o-pageinfo').textContent=`${shopOrderPage}/${pages} 页`;
+  $('shop-o-prev').disabled=shopOrderPage<=1;
+  $('shop-o-next').disabled=shopOrderPage>=pages;
+  $('shop-o-prev').classList.toggle('btn-disabled',shopOrderPage<=1);
+  $('shop-o-next').classList.toggle('btn-disabled',shopOrderPage>=pages);
+  $('shop-orders-list').innerHTML=pageList.map(o=>{
+    const type=srcName(o.pay_method);
+    return `<tr><td>${esc(o.code||'-')}</td><td>${type}</td><td>${esc(o.printer||'-')}</td><td>${esc(o.paper_size||'-')}</td><td>${o.landscape?'横':'竖'}</td><td>${o.duplex?'双面':'单面'}</td><td>${esc(o.page_range||'-')}</td><td>${o.color?'彩色':'黑白'}</td><td>-</td><td>-</td><td>${o.copies||1}</td><td>-</td><td>-</td><td>${esc(o.remark||'')}</td>
+    <td>${o.status==='pending'?`<button class="ok" onclick="queueOp('${o.id}','approve')">打印</button>`:stTag(o.status)}</td></tr>`;
+  }).join('')||'<tr><td colspan=15 class="hint">暂无订单</td></tr>';
+}
+function exportShopOrders(){
+  alert('订单导出功能开发中');
+}
 function collectDocPapers(){
   const rows=[...document.querySelectorAll('#sc-doc-paper tr')];
   return rows.map(tr=>{
@@ -2486,11 +2855,11 @@ function setTheme(color, persist){
   if(!color||color==='#2563eb'){ // 恢复默认
     document.documentElement.style.removeProperty('--pri');
     document.documentElement.style.removeProperty('--pri2');
-    if(persist) localStorage.removeItem('printbox_theme');
+    if(persist){ localStorage.removeItem('printbox_theme'); api('/api/theme',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({color:'#2563eb'})}).catch(()=>{}); }
   }else{
     document.documentElement.style.setProperty('--pri', color);
     document.documentElement.style.setProperty('--pri2', hexDarken(color, 0.72));
-    if(persist) localStorage.setItem('printbox_theme', color);
+    if(persist){ localStorage.setItem('printbox_theme', color); api('/api/theme',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({color})}).catch(()=>{}); }
   }
   renderThemeSwatches();
 }
@@ -2521,19 +2890,49 @@ async function loadBilling(){
   const q=(await api('/api/queue/settings')).data||{};
   $('s-review').value=q.queue_review?'on':'off';
   internalUrl=(publicBase.replace(/\/+$/,''))+'/in/'+(q.internal_code||'');
-  $('s-internal').value=internalUrl;
-  $('s-internal-qr').src='/api/qr?content='+encodeURIComponent(internalUrl);
+  // 内部通道元素在账户管理页
+  const iu=$('acc-internal-url'); if(iu) iu.value=internalUrl;
+  const iq=$('acc-qr-internal'); if(iq) iq.src='/api/qr?content='+encodeURIComponent(internalUrl);
+  // 系统设置其他项
+  await loadSysExtra();
 }
-async function saveQueueSettings(){
-  const r=await api('/api/queue/settings',{method:'POST',headers:{'Content-Type':'application/json'},
-    body:JSON.stringify({queue_review:$('s-review').value==='on',internal_code:($('s-internal').value.split('/in/')[1]||'')})});
-  r.code===0?alert('队列设置已保存'):alert(r.error||'保存失败');
+async function loadSysExtra(){
+  const dev=(await api('/api/device')).data||{};
+  if($('s-port')) $('s-port').value = dev.port||10081;
+  if($('s-datadir')) $('s-datadir').value = dev.data_dir||'/data';
+  // 外网地址
+  const wan = localStorage.getItem('printbox_wan_url')||'';
+  if($('s-wan-url')) $('s-wan-url').value = wan;
+  window.__wanBase = wan || publicBase;
+  // 锁屏广告
+  const lockad = JSON.parse(localStorage.getItem('printbox_lockad')||'{}');
+  if($('s-lockad')) $('s-lockad').checked = !!lockad.enabled;
+  if($('s-lockad-text')) $('s-lockad-text').value = lockad.text||'';
+  // 语言
+  const lang = localStorage.getItem('printbox_lang')||'zh-CN';
+  if($('s-lang')) $('s-lang').value = lang;
+  // 字号
+  const fs = localStorage.getItem('printbox_fontsize')||'medium';
+  document.querySelectorAll('#s-fontsize button').forEach(b=>b.classList.toggle('on', b.dataset.s===fs));
+  // 配色
+  const cur=localStorage.getItem('printbox_theme')||'#2563eb';
+  if($('s-theme-swatch')) $('s-theme-swatch').style.background = cur;
+  if($('s-theme-val')) $('s-theme-val').textContent = cur;
+  renderDarkToggle();
 }
-function copyInternal(){ $('s-internal').select(); document.execCommand('copy'); alert('内部通道链接已复制'); }
+function saveQueueSettings(){
+  api('/api/queue/settings',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({queue_review:$('s-review').value==='on',internal_code:($('acc-internal-url')?.value.split('/in/')[1]||'')})}).then(r=>{
+    r.code===0?alert('队列设置已保存'):alert(r.error||'保存失败');
+  });
+}
+function copyInternal(){
+  const el=$('acc-internal-url'); el.select(); document.execCommand('copy'); alert('内部通道链接已复制');
+}
 async function resetInternal(){
   if(!confirm('重置后旧二维码立即失效，确定？'))return;
   const r=await api('/api/queue/settings/reset-code',{method:'POST',body:'{}'});
-  if(r.code===0){alert('已重置');loadBilling();}
+  if(r.code===0){alert('已重置');loadBilling();loadAccount();}
 }
 function saveToken(){
   const t=$('s-token').value.trim();
@@ -2541,6 +2940,52 @@ function saveToken(){
   alert(t?'访问令牌已保存，将在下次请求生效':'已清空访问令牌');
   loadHome();
 }
+// 外网地址
+function saveWanUrl(){
+  const v=$('s-wan-url').value.trim();
+  if(v) localStorage.setItem('printbox_wan_url', v); else localStorage.removeItem('printbox_wan_url');
+  window.__wanBase = v || publicBase;
+  alert('外网地址已保存');
+}
+// 锁屏广告
+function saveLockAd(){
+  localStorage.setItem('printbox_lockad', JSON.stringify({enabled:$('s-lockad').checked, text:$('s-lockad-text').value}));
+  alert('广告设置已保存');
+}
+// 语言
+function saveLang(){ localStorage.setItem('printbox_lang', $('s-lang').value); alert('语言已保存（需刷新生效）'); }
+// 字号
+function setFontSize(s){
+  localStorage.setItem('printbox_fontsize', s);
+  document.querySelectorAll('#s-fontsize button').forEach(b=>b.classList.toggle('on', b.dataset.s===s));
+  const size = {small:'13px',medium:'14px',large:'16px'}[s];
+  document.documentElement.style.fontSize = size;
+}
+// 昼夜模式
+let darkMode=false;
+function toggleDarkMode(){
+  darkMode=!darkMode;
+  document.body.classList.toggle('dark', darkMode);
+  localStorage.setItem('printbox_dark', darkMode?'1':'0');
+  renderDarkToggle();
+}
+function renderDarkToggle(){
+  darkMode = localStorage.getItem('printbox_dark')==='1';
+  document.body.classList.toggle('dark', darkMode);
+  const t=$('s-dark-text'); if(t) t.textContent = darkMode?'深色':'浅色';
+}
+// 配色（复用取色器）
+function openThemePicker(){
+  ipCp.target='theme';
+  ipColors['theme'] = {hex: localStorage.getItem('printbox_theme')||'#2563eb', a:1};
+  ipPickColor('theme');
+}
+// 覆写 ipCpConfirm 处理 theme 目标（在 ipCpConfirm 中判断）
+function copyDataDir(){
+  const el=$('s-datadir'); el.select(); document.execCommand('copy'); alert('存储路径已复制');
+}
+function sysRestart(){ if(!confirm('确认重启服务？重启期间服务短暂不可用。'))return; alert('请在宿主机执行 docker restart 或 systemctl restart 重启服务'); }
+function sysShutdown(){ if(!confirm('确认关闭服务？关闭后需手动启动。'))return; alert('请在宿主机停止容器或服务'); }
 async function uploadQR(t){
   const f=$('s-'+t[0]+'qr').files[0]; if(!f)return;
   const fd=new FormData(); fd.append('file',f);
@@ -2562,7 +3007,14 @@ async function loadAccount(){
   $('acc-info').innerHTML=`<table><tr><th>设备ID</th><td>${d.device_id}</td></tr><tr><th>型号</th><td>${d.model}</td></tr><tr><th>版本</th><td>${d.edition} v${d.version}</td></tr><tr><th>端口</th><td>${d.port}</td></tr></table>`;
   const ac=(await api('/api/account')).data||{};
   $('a-secret').value=ac.secret_key||'';
-  $('a-pw-hint').textContent=ac.admin_password_set?'已设置后台密码（登录保护已开启）':'未设置后台密码（当前无需登录）';
+  $('a-pw-hint').textContent=ac.admin_password_set?'已设置后台密码':'当前使用默认密码 admin/admin，建议修改';
+  // 入口二维码
+  const custUrl = publicBase.replace(/\/+$/,'') + '/';
+  $('acc-qr-customer').src = '/api/qr?content='+encodeURIComponent(custUrl);
+  const q=(await api('/api/queue/settings')).data||{};
+  internalUrl=(publicBase.replace(/\/+$/,''))+'/in/'+(q.internal_code||'');
+  $('acc-internal-url').value = internalUrl;
+  $('acc-qr-internal').src = '/api/qr?content='+encodeURIComponent(internalUrl);
 }
 async function savePassword(){
   const r=await api('/api/account/password',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({old_password:$('a-opw').value,new_password:$('a-npw').value})});
@@ -2576,39 +3028,7 @@ async function resetSecret(){
   alert('新 secret_key 已生成，请复制保存并重启容器（OP_SERVER_TOKEN）后生效');
 }
 
-/* 接口打印 */
-let apiBase={local:'',lan:'',wan:''}, apiCur='local';
-async function loadApi(){
-  const dev=(await api('/api/device')).data||{};
-  const port=dev.port||10081;
-  apiBase.local='http://127.0.0.1:'+port;
-  apiBase.lan='http://'+location.hostname+':'+port;
-  apiBase.wan=(dev.public_url||'').replace(/\/+$/,'');
-  renderApi();
-}
-function apiScope(btn){
-  apiCur=btn.dataset.s;
-  document.querySelectorAll('#api-tabs button').forEach(b=>{const on=b===btn;b.style.background=on?'var(--pri)':'';b.style.color=on?'#fff':'';});
-  renderApi();
-}
-function renderApi(){
-  const base=apiBase[apiCur]||apiBase.lan;
-  $('api-body').textContent=
-`获取打印机 API    POST ${base}/getPrinter
-发起打印 API      POST ${base}/print
-
-{
-  "secret_key": "",        // 外网必填，在【系统设置】- token 配置
-  "printer": "",           // 打印机名，空=默认
-  "paper_size": "A4",
-  "copies": 1,
-  "url": "",               // url / base64 二选一
-  "base64": "",
-  "duplex": false,
-  "grayscale": false,
-  "landscape": false
-}`;
-}
+/* 打印机管理 */
 async function loadPrinters(){
   const [lr, sr]=await Promise.all([api('/api/printers'), api('/api/printers/status')]);
   const list=lr.data||[];
@@ -2621,7 +3041,7 @@ async function loadPrinters(){
       <td title="${p.model||p.name||''}">${showName}</td><td>${p.ip||'-'}</td><td>${p.port}</td><td>${p.scheme||'ipp'}</td>
       <td>${onlineTag}</td>
       <td><span class="tag ${p.enabled?'confirmed':'unpaid'}">${p.enabled?'启用':'禁用'}</span></td><td>${p.remark||'-'}</td>
-      <td><button class="ghost" onclick="togglePrinter('${p.id}',${!p.enabled})">${p.enabled?'禁用':'启用'}</button><button class="danger" onclick="delPrinter('${p.id}')">删除</button></td>
+      <td><button class="ghost" onclick="testPage('${p.id}')">测试页</button><button class="ghost" onclick="togglePrinter('${p.id}',${!p.enabled})">${p.enabled?'禁用':'启用'}</button><button class="danger" onclick="delPrinter('${p.id}')">删除</button></td>
     </tr>`;
   }).join('')||'<tr><td colspan=8 class="hint">暂无打印机，点右上角「扫描并保存」或「手动添加」</td></tr>';
 }
@@ -2655,6 +3075,13 @@ async function togglePrinter(id,enabled){
   loadPrinters();
 }
 async function delPrinter(id){ if(!confirm('删除该打印机？'))return; await api('/api/printers/'+id,{method:'DELETE'}); loadPrinters(); }
+async function testPage(id){
+  try{
+    const r=await api('/api/printers/'+id+'/test',{method:'POST',body:'{}'});
+    if(r.code!==0){alert(r.error||'发送测试页失败');return;}
+    beep(); alert('测试页已发送，请查看打印机输出');
+  }catch(e){ alert('发送测试页失败'); }
+}
 
 /* 文档存储 */
 const fmtSize = b => b<1024?b+' B':b<1048576?(b/1024).toFixed(1)+' KB':(b/1048576).toFixed(2)+' MB';
@@ -2829,6 +3256,23 @@ function ipHsvToHex(h,s,v){
   const toHex=n=>Math.round((n+m)*255).toString(16).padStart(2,'0').toUpperCase();
   return '#'+toHex(r)+toHex(g)+toHex(b);
 }
+function ipHexToRgb(hex){
+  const n=parseInt(hex.slice(1),16);
+  return `rgb(${(n>>16)&255}, ${(n>>8)&255}, ${n&255})`;
+}
+function ipParseColorInput(str){
+  // 支持 rgb(r,g,b)、#RRGGBB、RRGGBB 三种输入
+  str=str.trim();
+  let m=str.match(/^rgb\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})\s*\)$/i);
+  if(m){
+    const r=Math.min(255,Math.max(0,+m[1])), g=Math.min(255,Math.max(0,+m[2])), b=Math.min(255,Math.max(0,+m[3]));
+    return '#'+[r,g,b].map(n=>n.toString(16).padStart(2,'0').toUpperCase()).join('');
+  }
+  let v=str;
+  if(v[0]==='#') v=v.slice(1);
+  if(/^[0-9a-fA-F]{6}$/.test(v)) return '#'+v.toUpperCase();
+  return null;
+}
 function ipPickColor(key){
   ipCp.target=key;
   const cur=ipColors[key];
@@ -2846,6 +3290,13 @@ function ipPickColor(key){
 function ipCpCancel(){ $('ip-cp-modal').style.display='none'; ipCp.target=null; }
 function ipCpConfirm(){
   if(ipCp.target){
+    // 主题色：直接应用并持久化
+    if(ipCp.target==='theme'){
+      const hex = ipCp.value || '#2563eb';
+      setTheme(hex, true);
+      ipCpCancel();
+      return;
+    }
     // 空串或透明度为 0（photobg）→ 清空/原图
     const hex = ipCp.value || '';
     const a = (hex==='') ? 0 : ipCp.alpha;
@@ -2897,10 +3348,9 @@ function ipCpRender(){
   // 预览小窗：棋盘格背景透出透明度（有透明度时可见黑白方格）
   const pv=$('ip-cp-preview-fill');
   if(pv) pv.style.background = ipCp.alpha>0 ? `hsla(${ipCp.hue}, ${ipCp.sat}%, ${ipCp.val}%, ${ipCp.alpha})` : 'transparent';
-  // 色值 / 透明度输入框（取色器内显示，支持手动输入）
-  const hexInput=$('ip-cp-hex'), alphaNum=$('ip-cp-alpha-num');
-  if(hexInput && document.activeElement!==hexInput) hexInput.value = ipCp.value || '';
-  if(alphaNum && document.activeElement!==alphaNum) alphaNum.value = Math.round(ipCp.alpha*100);
+  // 色值输入框（取色器内显示，rgb 格式，支持手动输入）
+  const hexInput=$('ip-cp-hex');
+  if(hexInput && document.activeElement!==hexInput) hexInput.value = ipCp.value ? ipHexToRgb(ipCp.value) : '';
 }
 // 取色器交互（SV / 色相 / 透明度条拖拽）
 function ipCpBind(){
@@ -2917,12 +3367,11 @@ function ipCpBind(){
   drag(sv, e=>{ const p=pos(e,sv); ipCp.sat=p.x*100; ipCp.val=(1-p.y)*100; ipCpUpdateHex(); ipCpRender(); ipCpRenderPresets(); });
   drag(hue, e=>{ const p=pos(e,hue); ipCp.hue=p.y*360; ipCpUpdateHex(); ipCpRender(); ipCpRenderPresets(); });
   drag(alpha, e=>{ const p=pos(e,alpha); ipCp.alpha=p.x; ipCpRender(); ipCpRenderPresets(); });
-  // 色值手动输入（取色器内）
-  const hexInput=$('ip-cp-hex'), alphaNum=$('ip-cp-alpha-num');
+  // 色值手动输入（取色器内，支持 rgb(r,g,b) 或 #RRGGBB）
+  const hexInput=$('ip-cp-hex');
   hexInput.addEventListener('input', ()=>{
-    let v=hexInput.value.trim();
-    if(v && v[0]!=='#') v='#'+v;
-    if(/^#[0-9a-fA-F]{6}$/.test(v)){
+    const v=ipParseColorInput(hexInput.value);
+    if(v){
       ipCp.value=v.toUpperCase();
       const {h,s,val}=ipHexToHsv(v);
       ipCp.hue=h; ipCp.sat=s; ipCp.val=val;
@@ -2931,13 +3380,6 @@ function ipCpBind(){
   });
   hexInput.addEventListener('blur', ()=>{ ipCpRender(); }); // 失焦恢复为当前合法色值
   hexInput.addEventListener('keydown', e=>{ if(e.key==='Enter') ipCpConfirm(); });
-  alphaNum.addEventListener('input', ()=>{
-    let v=parseInt(alphaNum.value,10);
-    if(isNaN(v)) v=100;
-    v=Math.min(100, Math.max(0, v));
-    ipCp.alpha=v/100;
-    ipCpRender(); ipCpRenderPresets();
-  });
 }
 ipCpBind();
 
@@ -3578,7 +4020,8 @@ function ipCropApply(){
 }
 
 initTheme();
-loadHome();
+// 无 token 先登录，有 token 才加载首页数据
+if (!getToken()) { showLogin(); } else { loadHome(); }
 </script>
 </body>
 </html>

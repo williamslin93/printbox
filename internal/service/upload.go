@@ -16,6 +16,16 @@ import (
 // 上传时会尝试将 Office/图片统一转为 PDF 存盘（打印时免二次转换）；
 // 若为 Office 且当前镜像未装 LibreOffice，则返回明确错误。
 func (s *Service) Upload(filename string, data []byte, paperSize string, copies int) (*store.Job, error) {
+	return s.UploadWithIP(filename, data, paperSize, copies, "")
+}
+
+// UploadWithIP 上传文件并记录客户端 IP。
+func (s *Service) UploadWithIP(filename string, data []byte, paperSize string, copies int, clientIP string) (*store.Job, error) {
+	return s.UploadWithIPUrgent(filename, data, paperSize, copies, clientIP, false)
+}
+
+// UploadWithIPUrgent 上传文件，记录客户端 IP，并支持加急标记。
+func (s *Service) UploadWithIPUrgent(filename string, data []byte, paperSize string, copies int, clientIP string, urgent bool) (*store.Job, error) {
 	// 统一转为可打印 PDF（图片/Office 自动转换），转换结果落盘
 	pdfData, converted, err := s.toPrintablePDF(filename, data)
 	if err != nil {
@@ -36,11 +46,11 @@ func (s *Service) Upload(filename string, data []byte, paperSize string, copies 
 	if paperSize == "" {
 		paperSize = s.cfg.Printer.PaperSize
 	}
-	return s.createJob(filename, path, paperSize, copies)
+	return s.createJob(filename, path, paperSize, copies, clientIP, urgent)
 }
 
 // createJob 生成取件码并写入订单。
-func (s *Service) createJob(filename, path, paperSize string, copies int) (*store.Job, error) {
+func (s *Service) createJob(filename, path, paperSize string, copies int, clientIP string, urgent bool) (*store.Job, error) {
 	// 生成唯一取件码
 	code := genNumeric(6)
 	for {
@@ -62,6 +72,8 @@ func (s *Service) createJob(filename, path, paperSize string, copies int) (*stor
 		PaperSize: paperSize,
 		Amount:    s.priceFor(copies, paperSize, false, false),
 		PayStatus: "unpaid",
+		ClientIP:  clientIP,
+		Urgent:    urgent,
 		CreatedAt: time.Now().Unix(),
 	}
 	if err := s.store.CreateJob(job); err != nil {

@@ -62,6 +62,10 @@ func New(cfg *config.Config, svc *service.Service) *gin.Engine {
 	r.GET("/in/:code", func(c *gin.Context) {
 		c.Data(http.StatusOK, "text/html; charset=utf-8", mustAsset("internal.html"))
 	})
+	// 一机一码扫码入口（复用内部通道页，码即设备码）
+	r.GET("/m/:code", func(c *gin.Context) {
+		c.Data(http.StatusOK, "text/html; charset=utf-8", mustAsset("internal.html"))
+	})
 
 	// 管理后台页面（页面公开，数据接口鉴权）
 	r.GET("/admin", func(c *gin.Context) {
@@ -69,6 +73,24 @@ func New(cfg *config.Config, svc *service.Service) *gin.Engine {
 	})
 	r.GET("/index", func(c *gin.Context) {
 		c.Redirect(http.StatusFound, "/admin")
+	})
+
+	// 登录接口（公开）：校验 admin 账号密码，返回会话 token
+	r.POST("/api/login", func(c *gin.Context) {
+		var req struct {
+			Username string `json:"username"`
+			Password string `json:"password"`
+		}
+		if err := c.ShouldBindJSON(&req); err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "参数错误"})
+			return
+		}
+		token, err := svc.Login(req.Username, req.Password)
+		if err != nil {
+			c.JSON(http.StatusUnauthorized, gin.H{"error": err.Error()})
+			return
+		}
+		c.JSON(http.StatusOK, gin.H{"code": 0, "data": gin.H{"token": token}})
 	})
 
 	// 顾客页公开接口：读取收款码与提示语（不含单价/支付模式等设置）
@@ -79,6 +101,11 @@ func New(cfg *config.Config, svc *service.Service) *gin.Engine {
 			return
 		}
 		c.JSON(http.StatusOK, gin.H{"code": 0, "data": bs})
+	})
+
+	// 顾客页公开接口：读取系统主题色（用于顾客端 UI 跟随系统配色）
+	r.GET("/api/theme", func(c *gin.Context) {
+		c.JSON(http.StatusOK, gin.H{"code": 0, "data": gin.H{"color": svc.GetThemeColor()}})
 	})
 
 	// 顾客页公开接口：用户凭取件码确认付款（半自动对账，输入实付金额）
@@ -162,7 +189,8 @@ func New(cfg *config.Config, svc *service.Service) *gin.Engine {
 			return
 		}
 		copies, _ := strconv.Atoi(c.PostForm("copies"))
-		job, err := svc.Upload(file.Filename, data, c.PostForm("paper_size"), copies)
+		urgent := c.PostForm("urgent") == "1" || c.PostForm("urgent") == "true"
+		job, err := svc.UploadWithIPUrgent(file.Filename, data, c.PostForm("paper_size"), copies, c.ClientIP(), urgent)
 		if err != nil {
 			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 			return
@@ -376,6 +404,7 @@ func New(cfg *config.Config, svc *service.Service) *gin.Engine {
 			"version":    config.Version,
 			"edition":    "Lite",
 			"public_url": cfg.Server.PublicURL,
+			"data_dir":   cfg.Upload.Dir,
 		}})
 	})
 
@@ -405,6 +434,21 @@ func New(cfg *config.Config, svc *service.Service) *gin.Engine {
 			return
 		}
 		c.JSON(http.StatusOK, gin.H{"code": 0, "data": gin.H{"secret_key": key}})
+	})
+	// 主题色设置（管理接口，鉴权）
+	adminGroup.POST("/api/theme", func(c *gin.Context) {
+		var req struct {
+			Color string `json:"color"`
+		}
+		if err := c.ShouldBindJSON(&req); err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "参数错误"})
+			return
+		}
+		if err := svc.SetThemeColor(req.Color); err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+			return
+		}
+		c.JSON(http.StatusOK, gin.H{"code": 0})
 	})
 
 	// ---- 扩展：记账 / 设备 / 设置（管理接口，鉴权）----
@@ -543,6 +587,17 @@ func New(cfg *config.Config, svc *service.Service) *gin.Engine {
 
 	adminGroup.POST("/api/devices/activate", func(c *gin.Context) {
 		_ = svc.ActivateDevice(c.PostForm("ip"))
+		c.JSON(http.StatusOK, gin.H{"code": 0})
+	})
+
+	adminGroup.POST("/api/devices/update", func(c *gin.Context) {
+		ip := c.PostForm("ip")
+		devNo := c.PostForm("dev_no")
+		remark := c.PostForm("remark")
+		if err := svc.UpdateDevice(ip, devNo, remark); err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+			return
+		}
 		c.JSON(http.StatusOK, gin.H{"code": 0})
 	})
 
@@ -780,6 +835,14 @@ func New(cfg *config.Config, svc *service.Service) *gin.Engine {
 		}
 		c.JSON(http.StatusOK, gin.H{"code": 0})
 	})
+	// 打印测试页
+	adminGroup.POST("/api/printers/:id/test", func(c *gin.Context) {
+		if err := svc.PrintTestPage(c.Param("id")); err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+			return
+		}
+		c.JSON(http.StatusOK, gin.H{"code": 0})
+	})
 
 	// ---- 文档存储管理（管理接口，鉴权）----
 	adminGroup.GET("/api/storage", func(c *gin.Context) {
@@ -831,6 +894,30 @@ func New(cfg *config.Config, svc *service.Service) *gin.Engine {
 	// 拒绝打印
 	adminGroup.POST("/api/queue/:id/reject", func(c *gin.Context) {
 		if err := svc.RejectJob(c.Param("id")); err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+			return
+		}
+		c.JSON(http.StatusOK, gin.H{"code": 0})
+	})
+	// 后台改价（审核时手动调整金额，单位：分）
+	adminGroup.POST("/api/queue/:id/price", func(c *gin.Context) {
+		var req struct {
+			Amount int `json:"amount"`
+		}
+		if err := c.ShouldBindJSON(&req); err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "参数错误"})
+			return
+		}
+		if err := svc.UpdateJobPrice(c.Param("id"), req.Amount); err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+			return
+		}
+		c.JSON(http.StatusOK, gin.H{"code": 0})
+	})
+	// 设置/取消加急标记
+	adminGroup.POST("/api/queue/:id/urgent", func(c *gin.Context) {
+		urgent := c.PostForm("urgent") == "true" || c.PostForm("urgent") == "1"
+		if err := svc.SetJobUrgent(c.Param("id"), urgent); err != nil {
 			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 			return
 		}

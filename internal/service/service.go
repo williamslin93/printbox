@@ -42,12 +42,18 @@ func (s *Service) auth(secretKey string) bool {
 }
 
 // AuthRequest 校验管理接口的访问令牌（X-Server-Token header）。
-// 未设置 token 时视为局域网模式，直接放行；设置后则必须匹配。
+// 接受两种：登录会话 token（admin 登录后签发），或服务端 OP_SERVER_TOKEN（程序接口）。
+// 未设置 OP_SERVER_TOKEN 时，必须使用登录会话 token（后台登录）。
 func (s *Service) AuthRequest(token string) bool {
-	if s.cfg.Server.Token == "" {
+	// 登录会话 token 优先
+	if s.ValidSession(token) {
 		return true
 	}
-	return token == s.cfg.Server.Token
+	// 服务端令牌（接口打印用），设置后才生效
+	if s.cfg.Server.Token != "" && token == s.cfg.Server.Token {
+		return true
+	}
+	return false
 }
 
 // genNumeric 生成 n 位数字码（取件码/分享码）。

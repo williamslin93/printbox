@@ -37,6 +37,10 @@ type Job struct {
 	Landscape  bool   `json:"landscape"`   // 横版
 	Refund     bool   `json:"refund"`      // 是否已退款
 	Remark     string `json:"remark"`      // 订单备注
+	Template   string `json:"template"`    // 打印模板名（空=无模板）
+	PageRange  string `json:"page_range"`  // 页码范围，如 "1-3"
+	ClientIP   string `json:"client_ip"`   // 上传客户端 IP
+	Urgent     bool   `json:"urgent"`      // 是否加急单
 	CreatedAt  int64  `json:"created_at"`
 	PrintedAt  int64  `json:"printed_at"`
 }
@@ -84,6 +88,10 @@ CREATE TABLE IF NOT EXISTS jobs (
 	landscape INTEGER DEFAULT 0,
 	refund INTEGER DEFAULT 0,
 	remark TEXT DEFAULT '',
+	template TEXT DEFAULT '',
+	page_range TEXT DEFAULT '',
+	client_ip TEXT DEFAULT '',
+	urgent INTEGER DEFAULT 0,
 	created_at INTEGER,
 	printed_at INTEGER
 );
@@ -136,6 +144,10 @@ func Open(path string) (*Store, error) {
 		"landscape INTEGER DEFAULT 0",
 		"refund INTEGER DEFAULT 0",
 		"remark TEXT DEFAULT ''",
+		"template TEXT DEFAULT ''",
+		"page_range TEXT DEFAULT ''",
+		"client_ip TEXT DEFAULT ''",
+		"urgent INTEGER DEFAULT 0",
 	} {
 		_, _ = db.Exec(`ALTER TABLE jobs ADD COLUMN ` + col)
 	}
@@ -155,18 +167,19 @@ func (s *Store) QueryRow(query string, args ...any) *sql.Row {
 
 // ---- 任务/订单 ----
 
-const jobCols = `id,code,filename,file_path,status,printer,copies,paper_size,amount,pay_status,pay_method,paid_amount,color,duplex,landscape,refund,remark,created_at,printed_at`
+const jobCols = `id,code,filename,file_path,status,printer,copies,paper_size,amount,pay_status,pay_method,paid_amount,color,duplex,landscape,refund,remark,template,page_range,client_ip,urgent,created_at,printed_at`
 
 func (s *Store) CreateJob(j *Job) error {
 	if j.CreatedAt == 0 {
 		j.CreatedAt = time.Now().Unix()
 	}
 	_, err := s.db.Exec(`INSERT INTO jobs
-		(id, code, filename, file_path, status, printer, copies, paper_size, amount, pay_status, pay_method, paid_amount, color, duplex, landscape, refund, remark, created_at, printed_at)
-		VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+		(id, code, filename, file_path, status, printer, copies, paper_size, amount, pay_status, pay_method, paid_amount, color, duplex, landscape, refund, remark, template, page_range, client_ip, urgent, created_at, printed_at)
+		VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
 		j.ID, j.Code, j.Filename, j.FilePath, j.Status, j.Printer,
 		j.Copies, j.PaperSize, j.Amount, j.PayStatus, j.PayMethod, j.PaidAmount,
-		b2i(j.Color), b2i(j.Duplex), b2i(j.Landscape), b2i(j.Refund), j.Remark, j.CreatedAt, j.PrintedAt)
+		b2i(j.Color), b2i(j.Duplex), b2i(j.Landscape), b2i(j.Refund), j.Remark,
+		j.Template, j.PageRange, j.ClientIP, b2i(j.Urgent), j.CreatedAt, j.PrintedAt)
 	return err
 }
 
@@ -216,7 +229,7 @@ func (s *Store) ListJobs(payStatus, status string, limit int) ([]*Job, error) {
 	var out []*Job
 	for rows.Next() {
 		j := &Job{}
-		if err := rows.Scan(&j.ID, &j.Code, &j.Filename, &j.FilePath, &j.Status, &j.Printer, &j.Copies, &j.PaperSize, &j.Amount, &j.PayStatus, &j.PayMethod, &j.PaidAmount, &j.Color, &j.Duplex, &j.Landscape, &j.Refund, &j.Remark, &j.CreatedAt, &j.PrintedAt); err != nil {
+		if err := rows.Scan(&j.ID, &j.Code, &j.Filename, &j.FilePath, &j.Status, &j.Printer, &j.Copies, &j.PaperSize, &j.Amount, &j.PayStatus, &j.PayMethod, &j.PaidAmount, &j.Color, &j.Duplex, &j.Landscape, &j.Refund, &j.Remark, &j.Template, &j.PageRange, &j.ClientIP, &j.Urgent, &j.CreatedAt, &j.PrintedAt); err != nil {
 			return nil, err
 		}
 		out = append(out, j)
@@ -254,6 +267,18 @@ func (s *Store) SetRefund(id string, refund bool) error {
 // SetRemark 设置订单备注。
 func (s *Store) SetRemark(id, remark string) error {
 	_, err := s.db.Exec(`UPDATE jobs SET remark=? WHERE id=?`, remark, id)
+	return err
+}
+
+// UpdateJobAmount 后台改价：修改订单金额（分）。可同时更新加急标记。
+func (s *Store) UpdateJobAmount(id string, amount int) error {
+	_, err := s.db.Exec(`UPDATE jobs SET amount=? WHERE id=?`, amount, id)
+	return err
+}
+
+// SetUrgent 设置订单加急标记。
+func (s *Store) SetUrgent(id string, urgent bool) error {
+	_, err := s.db.Exec(`UPDATE jobs SET urgent=? WHERE id=?`, b2i(urgent), id)
 	return err
 }
 
@@ -346,7 +371,7 @@ func (s *Store) Summary() (*Summary, error) {
 
 func scanJob(row *sql.Row) (*Job, error) {
 	j := &Job{}
-	err := row.Scan(&j.ID, &j.Code, &j.Filename, &j.FilePath, &j.Status, &j.Printer, &j.Copies, &j.PaperSize, &j.Amount, &j.PayStatus, &j.PayMethod, &j.PaidAmount, &j.Color, &j.Duplex, &j.Landscape, &j.Refund, &j.Remark, &j.CreatedAt, &j.PrintedAt)
+	err := row.Scan(&j.ID, &j.Code, &j.Filename, &j.FilePath, &j.Status, &j.Printer, &j.Copies, &j.PaperSize, &j.Amount, &j.PayStatus, &j.PayMethod, &j.PaidAmount, &j.Color, &j.Duplex, &j.Landscape, &j.Refund, &j.Remark, &j.Template, &j.PageRange, &j.ClientIP, &j.Urgent, &j.CreatedAt, &j.PrintedAt)
 	if err == sql.ErrNoRows {
 		return nil, nil
 	}
@@ -487,6 +512,7 @@ type ShopInfo struct {
 	Notice  string `json:"notice"`    // 店铺公告
 
 	AuditStatus int `json:"audit_status"` // 打印审核 1/0
+	PickupStatus int `json:"pickup_status"` // 启用取件码 1/0（关闭=全局取消取件码）
 
 	DocStatus  int        `json:"doc_status"`  // 文档打印开关 1/0
 	DocPrinter string     `json:"doc_printer"` // 文档打印机

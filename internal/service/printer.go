@@ -8,7 +8,10 @@ import (
 	"sync"
 	"time"
 
+	"printbox/internal/config"
 	"printbox/internal/discovery"
+	"printbox/internal/pdf"
+	"printbox/internal/printer"
 	"printbox/internal/store"
 )
 
@@ -122,6 +125,43 @@ func probeHost(ip string, port int) bool {
 	}
 	conn.Close()
 	return true
+}
+
+// PrintTestPage 向指定打印机发送测试页。
+// printerID 为管理列表中的打印机 ID；空串表示使用主引擎（默认打印机）。
+func (s *Service) PrintTestPage(printerID string) error {
+	content := pdf.TestPage()
+
+	// 未指定打印机：使用主引擎（默认打印机）
+	if printerID == "" {
+		return s.engine.Print(printer.Job{ID: "test-page", Content: content, PaperSize: "A4", Copies: 1})
+	}
+
+	p, err := s.store.GetPrinter(printerID)
+	if err != nil {
+		return err
+	}
+	if p == nil {
+		return fmt.Errorf("打印机不存在")
+	}
+	if p.IP == "" {
+		// 无 IP（可能是宿主 CUPS 名），回退主引擎
+		return s.engine.Print(printer.Job{ID: "test-page", Content: content, PaperSize: "A4", Copies: 1, PrinterName: p.Name})
+	}
+
+	// 按打印机 IP 构造临时引擎
+	cfg := config.PrinterConfig{
+		Engine:   p.Scheme,
+		RawHost:  p.IP,
+		RawPort:  p.Port,
+		IPPQueue: p.Queue,
+		Name:     p.Name,
+	}
+	eng2, err := printer.New(cfg)
+	if err != nil {
+		return err
+	}
+	return eng2.Print(printer.Job{ID: "test-page", Content: content, PaperSize: "A4", Copies: 1})
 }
 
 // SaveDiscoveredPrinter 把自动发现的打印机保存到管理列表（去重 upsert）。
