@@ -11,6 +11,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"printbox/internal/config"
+	"printbox/internal/pdf"
 	"printbox/internal/service"
 	"printbox/internal/store"
 	"printbox/internal/web"
@@ -35,7 +36,12 @@ func New(cfg *config.Config, svc *service.Service) *gin.Engine {
 	// 管理接口鉴权：设置 OP_SERVER_TOKEN 后，保护管理 API（页面本身公开，数据接口鉴权）。
 	// 顾客扫码打印 / 隔空打印 / 打印协议路径保持公开（协议自带 secret_key 或无需鉴权）。
 	authz := func(c *gin.Context) {
-		if !svc.AuthRequest(c.GetHeader("X-Server-Token")) {
+		token := c.GetHeader("X-Server-Token")
+		// <img src> / 下载链接等无法带请求头的场景，允许 ?token= 查询参数（令牌等价，不改安全模型）
+		if token == "" {
+			token = c.Query("token")
+		}
+		if !svc.AuthRequest(token) {
 			c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "未授权，请携带正确的 X-Server-Token"})
 			return
 		}
@@ -332,7 +338,7 @@ func New(cfg *config.Config, svc *service.Service) *gin.Engine {
 	})
 	adminGroup.POST("/api/air/edit", func(c *gin.Context) {
 		var req struct {
-			Code string          `json:"code"`
+			Code string           `json:"code"`
 			Data service.AirShare `json:"data"`
 		}
 		if err := c.ShouldBindJSON(&req); err != nil {
@@ -449,6 +455,110 @@ func New(cfg *config.Config, svc *service.Service) *gin.Engine {
 			return
 		}
 		c.JSON(http.StatusOK, gin.H{"code": 0})
+	})
+
+	// ---- 模板打印（管理接口，鉴权）----
+	adminGroup.GET("/api/templates", func(c *gin.Context) {
+		list, err := svc.CreatePresetTemplates()
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+			return
+		}
+		c.JSON(http.StatusOK, gin.H{"code": 0, "data": list})
+	})
+	adminGroup.POST("/api/templates", func(c *gin.Context) {
+		var t pdf.Template
+		if err := c.ShouldBindJSON(&t); err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "参数错误: " + err.Error()})
+			return
+		}
+		saved, err := svc.SaveTemplate(&t)
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+			return
+		}
+		c.JSON(http.StatusOK, gin.H{"code": 0, "data": saved})
+	})
+	adminGroup.DELETE("/api/templates/:id", func(c *gin.Context) {
+		if err := svc.DeleteTemplate(c.Param("id")); err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+			return
+		}
+		c.JSON(http.StatusOK, gin.H{"code": 0})
+	})
+	// 模板预览图（JPEG），供后台画布与打印核对
+	adminGroup.POST("/api/templates/preview", func(c *gin.Context) {
+		var req struct {
+			Template   *pdf.Template  `json:"template"`
+			TemplateID string         `json:"template_id"`
+			Data       map[string]any `json:"data"`
+			MaxWidth   int            `json:"max_width"`
+		}
+		if err := c.ShouldBindJSON(&req); err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "参数错误"})
+			return
+		}
+		tpl := req.Template
+		if tpl == nil {
+			t, err := svc.GetTemplate(req.TemplateID)
+			if err != nil {
+				c.JSON(http.StatusNotFound, gin.H{"error": err.Error()})
+				return
+			}
+			tpl = t
+		}
+		img, err := svc.TemplatePreview(tpl, req.Data, req.MaxWidth)
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+			return
+		}
+		c.Data(http.StatusOK, "image/jpeg", img)
+	})
+	// 执行模板打印
+	adminGroup.POST("/api/templates/print", func(c *gin.Context) {
+		var req service.TemplatePrintRequest
+		if err := c.ShouldBindJSON(&req); err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "参数错误: " + err.Error()})
+			return
+		}
+		res, err := svc.TemplatePrint(req)
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error(), "data": res})
+			return
+		}
+		c.JSON(http.StatusOK, gin.H{"code": 0, "data": res})
+	})
+	// 模板打印字体状态
+	adminGroup.GET("/api/templates/font", func(c *gin.Context) {
+		c.JSON(http.StatusOK, gin.H{"code": 0, "data": service.TemplateFontInfo()})
+	})
+
+	// ---- 外观偏好（语言 / 字号 / 昼夜模式 / 主题色）----
+	// 公开读取：登录页与顾客端也需要按店铺配色/昼夜模式渲染。
+	r.GET("/api/appearance", func(c *gin.Context) {
+		c.JSON(http.StatusOK, gin.H{"code": 0, "data": svc.GetAppearance()})
+	})
+	adminGroup.POST("/api/appearance", func(c *gin.Context) {
+		var req struct {
+			Lang     string `json:"lang"`
+			FontSize string `json:"font_size"`
+			Dark     *bool  `json:"dark"` // 指针：区分「未提供」与「显式 false」
+			Theme    string `json:"theme"`
+		}
+		if err := c.ShouldBindJSON(&req); err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "参数错误"})
+			return
+		}
+		a := &service.Appearance{Lang: req.Lang, FontSize: req.FontSize, Theme: req.Theme}
+		if req.Dark != nil {
+			a.SetDarkProvided(*req.Dark)
+		}
+		saved, err := svc.SaveAppearance(a)
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+			return
+		}
+		c.JSON(http.StatusOK, gin.H{"code": 0, "data": saved})
 	})
 
 	// ---- 扩展：记账 / 设备 / 设置（管理接口，鉴权）----
@@ -914,6 +1024,35 @@ func New(cfg *config.Config, svc *service.Service) *gin.Engine {
 		}
 		c.JSON(http.StatusOK, gin.H{"code": 0})
 	})
+	// 加急提醒：待处理且未提醒过的加急单数量（店主端轮询）
+	adminGroup.GET("/api/queue/urgent", func(c *gin.Context) {
+		n, err := svc.UrgentPendingCount()
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+			return
+		}
+		list, _ := svc.QueueList("", "pending")
+		items := make([]gin.H, 0, n)
+		for _, j := range list {
+			if j.Urgent && !j.UrgentSeen {
+				items = append(items, gin.H{"id": j.ID, "code": j.Code, "file": j.Filename, "created_at": j.CreatedAt})
+			}
+		}
+		c.JSON(http.StatusOK, gin.H{"code": 0, "data": gin.H{"count": n, "items": items}})
+	})
+	// 加急提醒已读（ids 为空表示全部已读）
+	adminGroup.POST("/api/queue/urgent/ack", func(c *gin.Context) {
+		var req struct {
+			IDs []string `json:"ids"`
+		}
+		_ = c.ShouldBindJSON(&req)
+		if err := svc.AckUrgent(req.IDs); err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+			return
+		}
+		c.JSON(http.StatusOK, gin.H{"code": 0})
+	})
+
 	// 设置/取消加急标记
 	adminGroup.POST("/api/queue/:id/urgent", func(c *gin.Context) {
 		urgent := c.PostForm("urgent") == "true" || c.PostForm("urgent") == "1"

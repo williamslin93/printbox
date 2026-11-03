@@ -37,9 +37,14 @@ func (s *Service) SaveBillingSettings(bs *BillingSettings) error {
 
 // PublicBilling 返回顾客页所需的公开记账信息（仅收款码与提示语，不含单价/支付模式等敏感设置）。
 type PublicBillingInfo struct {
-	WechatQR string `json:"wechat_qr"`
-	AlipayQR string `json:"alipay_qr"`
-	Notice   string `json:"notice"`
+	WechatQR  string `json:"wechat_qr"`
+	AlipayQR  string `json:"alipay_qr"`
+	Notice    string `json:"notice"`
+	ShopName  string `json:"shop_name,omitempty"`  // 店铺名（顾客端标题展示）
+	ShopLogo  string `json:"shop_logo,omitempty"`  // 店铺 logo
+	Pickup    bool   `json:"pickup"`               // 是否启用取件码（false=上传后直接打印）
+	UnitPrice int    `json:"unit_price,omitempty"` // 单价（分/份）
+	PayMode   string `json:"pay_mode,omitempty"`   // 支付模式
 }
 
 func (s *Service) PublicBilling() (*PublicBillingInfo, error) {
@@ -47,11 +52,17 @@ func (s *Service) PublicBilling() (*PublicBillingInfo, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &PublicBillingInfo{
+	info := &PublicBillingInfo{
 		WechatQR: full.WechatQR,
 		AlipayQR: full.AlipayQR,
 		Notice:   full.Notice,
-	}, nil
+	}
+	if shop, err := s.GetShopInfo(); err == nil && shop != nil {
+		info.ShopName = shop.Name
+		info.ShopLogo = shop.Logo
+		info.Pickup = shop.PickupStatus == 1
+	}
+	return info, nil
 }
 
 // Summary 返回记账统计。

@@ -41,11 +41,13 @@ select,input[type=number]{width:100%;padding:12px;border:1px solid var(--border)
 .hidden{display:none}
 .err{color:var(--danger);font-size:14px;text-align:center;margin-top:8px}
 footer{text-align:center;color:var(--muted);font-size:12px;margin-top:20px}
-/* 加急单 */
-.urgent-row{display:flex;align-items:center;gap:8px;margin-top:14px;padding:12px;background:#fff7ed;border:1px solid #fed7aa;border-radius:10px}
-.urgent-row input{width:auto;margin:0}
+/* 加急单（顾客端不展示任何加价/费用信息） */
+.urgent-row{display:flex;align-items:center;gap:10px;margin-top:14px;padding:12px;background:#fff7ed;border:1px solid #fed7aa;border-radius:10px;cursor:pointer}
+.urgent-row input{width:18px;height:18px;flex-shrink:0;margin:0;accent-color:var(--warn)}
 .urgent-row .ut{font-size:14px;font-weight:600;color:var(--warn)}
-.urgent-row .ud{font-size:12px;color:var(--muted)}
+.urgent-row .ud{font-size:12px;color:var(--muted);margin-top:2px}
+.urgent-tip{display:flex;align-items:center;gap:8px;background:#fff7ed;border:1px solid #fed7aa;border-radius:10px;padding:11px 12px;margin:12px 0 4px;font-size:13px;color:#92400e;line-height:1.5}
+.urgent-tip svg{flex-shrink:0;color:var(--warn)}
 
 </style>
 </head>
@@ -71,6 +73,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;margin-top:20px}
     </label>
   </div>
   <div class="fspec" id="fspec">PDF / Word / Excel / PPT 点「传文档」，照片/截图点「传照片」</div>
+  <div class="notice hidden" id="shop-notice" style="margin-top:12px"></div>
 
   <div class="row2">
     <div><label>纸张</label>
@@ -81,12 +84,15 @@ footer{text-align:center;color:var(--muted);font-size:12px;margin-top:20px}
     </div>
   </div>
 
-  <div class="urgent-row">
+  <label class="urgent-row" for="urgent">
     <input type="checkbox" id="urgent">
-    <div><div class="ut">加急打印</div><div class="ud">优先处理，提交后需店员确认加急价</div></div>
-  </div>
+    <div>
+      <div class="ut">加急打印</div>
+      <div class="ud">标注后店员会优先处理，并会收到加急提醒</div>
+    </div>
+  </label>
 
-  <button class="bigbtn" id="upBtn" onclick="upload()">上传并计算价格</button>
+  <button class="bigbtn" id="upBtn" onclick="upload()">上传并继续</button>
   <div class="err" id="err1"></div>
 </div>
 
@@ -94,6 +100,11 @@ footer{text-align:center;color:var(--muted);font-size:12px;margin-top:20px}
 <div class="card hidden" id="step2">
   <h2>② 扫码付款</h2>
   <div class="price">应付 <span class="num" id="amount"></span></div>
+  <!-- 加急单：顾客端不显示任何加价/费用信息，只提示「已标注加急」 -->
+  <div class="urgent-tip hidden" id="urgent-tip">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 3 14h8l-1 8 10-12h-8l1-8z"/></svg>
+    <span>已标注为<strong>加急单</strong>，店员会优先处理。</span>
+  </div>
   <div class="notice" id="notice"></div>
   <div class="qrbox">
     <div class="q"><img id="qrW" alt=""><div class="t">微信</div></div>
@@ -110,33 +121,62 @@ footer{text-align:center;color:var(--muted);font-size:12px;margin-top:20px}
 <!-- 步骤3：取件码 -->
 <div class="card hidden" id="step3">
   <h2>③ 凭码取件</h2>
-  <div class="okmsg"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align:-3px"><polyline points="20 6 9 17 4 12"/></svg> 付款已记录</div>
+  <div class="okmsg" id="ok-msg"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align:-3px"><polyline points="20 6 9 17 4 12"/></svg><span id="ok-text"> 付款已记录</span></div>
   <div class="code" id="code"></div>
-  <div class="notice" style="text-align:center">请凭此取件码到打印机处取件打印</div>
+  <div class="urgent-tip hidden" id="urgent-tip2">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 3 14h8l-1 8 10-12h-8l1-8z"/></svg>
+    <span>已通知店员，本单为<strong>加急单</strong>，将优先处理。</span>
+  </div>
+  <div class="notice" style="text-align:center" id="pickup-tip">请凭此取件码到打印机处取件打印</div>
   <button class="bigbtn" onclick="location.reload()">再打一份</button>
 </div>
 
 <footer>PrintBox 自助打印</footer>
 
 <script>
-let curCode = '', curAmount = 0, curFile = null;
+let curCode = '', curAmount = 0, curFile = null, curUrgent = false, shopCfg = {};
 const fmtYuan = f => '¥' + (f/100).toFixed(2);
 
-// 跟随系统主题色
+// 跟随系统主题色 + 读取店铺公开配置（店名/提示语/取件码开关）
 (async function initTheme(){
   try{
     const r = await (await fetch('/api/theme')).json();
     const c = r.data && r.data.color;
-    if(c && c !== '#2563eb'){
-      document.documentElement.style.setProperty('--pri', c);
-      // 深色变体
-      const n = parseInt(c.slice(1),16);
-      const r2=(n>>16)&255,g2=(n>>8)&255,b2=n&255;
-      const dk = '#'+[r2,g2,b2].map(v=>Math.round(v*0.72).toString(16).padStart(2,'0')).join('');
-      document.documentElement.style.setProperty('--pri2', dk);
-    }
+    if(c && c !== '#2563eb') setPrimary(c);
+  }catch(e){}
+  try{
+    const b = await (await fetch('/api/billing/public')).json();
+    shopCfg = b.data || {};
+    applyShop();
   }catch(e){}
 })();
+
+function setPrimary(c){
+  document.documentElement.style.setProperty('--pri', c);
+  const n = parseInt(c.slice(1),16);
+  const r2=(n>>16)&255,g2=(n>>8)&255,b2=n&255;
+  const dk = '#'+[r2,g2,b2].map(v=>Math.round(v*0.72).toString(16).padStart(2,'0')).join('');
+  document.documentElement.style.setProperty('--pri2', dk);
+}
+
+// 应用店铺信息（店名/公告/取件码开关）
+function applyShop(){
+  if(shopCfg.shop_name){
+    document.querySelector('header .sub').textContent = shopCfg.shop_name + ' · 手机上传 · 扫码付款';
+  }
+  const sn = document.getElementById('shop-notice');
+  if(sn){
+    if(shopCfg.notice){ sn.textContent = shopCfg.notice; sn.classList.remove('hidden'); }
+    else sn.classList.add('hidden');
+  }
+  // 未启用取件码：上传后由店员直接打印，顾客端不展示取件码
+  if(shopCfg.pickup === false){
+    const pt = document.getElementById('pickup-tip');
+    if(pt) pt.textContent = '文件已提交，店员会尽快为您打印（无需取件码）';
+    const ot = document.getElementById('ok-text');
+    if(ot) ot.textContent = ' 已提交打印';
+  }
+}
 
 function pick(inp){
   const f = inp.files[0];
@@ -156,20 +196,17 @@ async function upload(){
   fd.append('file', f);
   fd.append('paper_size', document.getElementById('paper').value);
   fd.append('copies', document.getElementById('copies').value);
-  fd.append('urgent', document.getElementById('urgent').checked ? '1' : '0');
+  curUrgent = document.getElementById('urgent').checked;
+  fd.append('urgent', curUrgent ? '1' : '0');
   try {
     const r = await (await fetch('/upload/single', {method:'POST', body:fd})).json();
     if (r.code !== 0) throw new Error(r.error || '上传失败');
     const j = r.data;
     curCode = j.code; curAmount = j.amount;
     document.getElementById('amount').textContent = fmtYuan(j.amount);
-    // 载入收款码与说明
-    const bs = (await (await fetch('/api/billing/public')).json()).data || {};
-    document.getElementById('qrW').src = bs.wechat_qr || '';
-    document.getElementById('qrA').src = bs.alipay_qr || '';
-    document.getElementById('notice').textContent = j.urgent
-      ? '加急单：请扫码支付，最终价格以店员确认为准'
-      : (bs.notice || '请扫码支付后，输入实付金额');
+    // 加急单：顾客端只做「已标注加急」提示，不展示任何加价金额或费用说明
+    document.getElementById('urgent-tip').classList.toggle('hidden', !curUrgent);
+    document.getElementById('notice').textContent = shopCfg.notice || '请扫码支付后，输入实付金额';
     document.getElementById('paid').value = (j.amount/100).toFixed(2);
     document.getElementById('step1').classList.add('hidden');
     document.getElementById('step2').classList.remove('hidden');
@@ -177,7 +214,7 @@ async function upload(){
   } catch(e) {
     document.getElementById('err1').textContent = e.message;
   }
-  btn.disabled = false; btn.textContent = '上传并计算价格';
+  btn.disabled = false; btn.textContent = '上传并继续';
 }
 
 async function paidConfirm(){
@@ -188,6 +225,8 @@ async function paidConfirm(){
       body: JSON.stringify({code: curCode, method:'wechat', paid_amount: amt})})).json();
     if (r.code !== 0) throw new Error(r.error || '提交失败');
     document.getElementById('code').textContent = curCode;
+    // 提交后：加急单提醒（顾客侧只提示已通知店员，不涉及费用）
+    document.getElementById('urgent-tip2').classList.toggle('hidden', !curUrgent);
     document.getElementById('step2').classList.add('hidden');
     document.getElementById('step3').classList.remove('hidden');
     window.scrollTo(0,0);

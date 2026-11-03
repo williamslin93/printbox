@@ -85,6 +85,45 @@ func (s *Service) SetJobUrgent(id string, urgent bool) error {
 	return s.store.SetUrgent(id, urgent)
 }
 
+// UrgentPendingCount 统计「待处理且店主尚未看到」的加急单数量。
+func (s *Service) UrgentPendingCount() (int, error) {
+	list, err := s.store.ListJobs("", "pending", 500)
+	if err != nil {
+		return 0, err
+	}
+	n := 0
+	for _, j := range list {
+		if j.Urgent && !j.UrgentSeen {
+			n++
+		}
+	}
+	return n, nil
+}
+
+// AckUrgent 标记加急提醒已送达（店主打开后台后调用）。
+func (s *Service) AckUrgent(ids []string) error {
+	if len(ids) == 0 {
+		list, err := s.store.ListJobs("", "pending", 500)
+		if err != nil {
+			return err
+		}
+		for _, j := range list {
+			if j.Urgent && !j.UrgentSeen {
+				if err := s.store.MarkUrgentSeen(j.ID); err != nil {
+					return err
+				}
+			}
+		}
+		return nil
+	}
+	for _, id := range ids {
+		if err := s.store.MarkUrgentSeen(id); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // printJobFile 读取任务文件并送打印机（图片补转 PDF）。
 func (s *Service) printJobFile(job *store.Job) error {
 	data, err := os.ReadFile(job.FilePath)

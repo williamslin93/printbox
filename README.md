@@ -26,8 +26,11 @@
 | **设备管理** | 局域网设备记录 / 禁止 / 激活 | `GET /api/devices` |
 | **图像转 PDF** | 纯 Go 手写 PDF，JPEG/PNG/GIF | `POST /upload/convert` |
 | **Office 转 PDF** | Word/Excel/PPT 等自动转 PDF 打印（需 `printbox:full` 镜像） | 上传/取件/接口打印链路自动识别 |
+| **模板打印** | 可视化拖拽设计器：字段/表格/纸张任意摆位，实时预览，一键打印 | `GET/POST /api/templates`、`POST /api/templates/preview`、`POST /api/templates/print` |
+| **加急单** | 顾客勾选加急（不产生任何加价），后台顶部提醒条 + 声音提示，标记已读 | `GET /api/queue/urgent`、`POST /api/queue/urgent/ack` |
+| **外观偏好持久化** | 主题色 / 语言 / 字号 / 深浅模式存后端，换浏览器、多端保持一致 | `GET/POST /api/appearance`、`POST /api/theme` |
 
-> 未实现（依赖 Windows / 第三方云）：虚拟打印机客户端、Office/WPS 原生解析排版、云外网接口、微信支付、小程序端、拖拽式模板设计器。
+> 未实现（依赖 Windows / 第三方云）：虚拟打印机客户端、Office/WPS 原生解析排版、云外网接口、微信支付、小程序端。
 
 ---
 
@@ -233,7 +236,48 @@ POST http://设备IP:10081/print
 
 ---
 
-## 八、本地构建与发布
+## 八、模板打印（可视化设计器）
+
+后台「模板打印」提供所见即所得的版式设计：左侧模板列表、中间纸张画布、右侧属性面板，
+拖动虚线框即可调整字段与表格位置，改动实时生成预览图。
+
+- **坐标单位**：毫米（mm），原点在页面**左下角**（与 PDF 坐标一致）；`Y` 指距页面底部的高度。
+- **字段**：`key`（取值键）+ 标签 + 默认值 + 对齐方式（左/中/右），支持 `{{key}}` 占位符。
+- **表格**：列 `key` 对应 `rows` 里每个对象的键；列宽填 `0` 表示自动均分剩余宽度。
+- **数据格式**：字段用扁平 `map`，表格行用 `rows` 数组：
+
+```json
+{
+  "template_id": "tpl_a4",
+  "copies": 1,
+  "dpi": 200,
+  "data": {
+    "title": "销售出库单",
+    "date": "2026-11-04",
+    "rows": [
+      {"name": "A4 复印纸", "qty": 10, "price": "25.00"},
+      {"name": "中性笔 0.5mm", "qty": 3, "price": "4.50"}
+    ]
+  }
+}
+```
+
+> 只有一行数据时也可以省略 `rows`，直接把列键写在 `data` 里。
+
+### 中文为什么一定能打出来
+
+模板内容不是「用字体写文字」，而是先把整页渲染成 **1 位深位图**，再以 PDF `ImageMask`
+嵌入（`/BitsPerComponent 1 /Decode [1 0]`）。因此：
+
+- 不依赖阅读器/打印机本地字体，任何渲染器都按像素原样输出，不会再出现乱码或方框；
+- 中文字体**内嵌在二进制里**（文泉驿微米黑 GB2312 子集，约 1.2MB），scratch 镜像也能出中文；
+- 需要更高字形质量或生僻字时，用 `OP_TEMPLATE_FONT=/path/to/font.ttf` 指定任意
+  **TrueType 轮廓**字体（CFF 轮廓的 OTF/TTC 如 Noto Sans CJK 无法解析，会自动跳过）；
+- 代价是输出为黑白位图，`dpi` 可选 150 / 200 / 300，A4@200dpi 单页约 5KB。
+
+---
+
+## 九、本地构建与发布
 
 版本号保存在 `VERSION` 文件，编译时通过 `-ldflags` 注入，`/api/device` 会返回对应版本。
 
@@ -258,7 +302,7 @@ make release
 
 ---
 
-## 九、目录结构
+## 十、目录结构
 
 ```
 printbox/
@@ -269,7 +313,7 @@ printbox/
 │   ├── service/              # 业务逻辑（打印/取件/隔空/记账/设备）
 │   ├── printer/              # 打印引擎（file/raw/cups/ipp）
 │   ├── discovery/            # mDNS 打印机自动发现
-│   ├── pdf/                  # 图片转 PDF（纯 Go）
+│   ├── pdf/                  # 图片转 PDF + 模板排版渲染（纯 Go，内嵌中文字体）
 │   ├── convert/              # Office 转 PDF（LibreOffice 封装，含并发保护）
 │   ├── store/                # SQLite 持久化（纯 Go 驱动）
 │   └── web/                  # 内嵌管理面板（顾客页/后台/隔空页）
