@@ -60,7 +60,7 @@ func (s *Service) createJob(filename, path, paperSize string, copies int) (*stor
 		Printer:   s.displayPrinterName(s.cfg.Printer.Name),
 		Copies:    copies,
 		PaperSize: paperSize,
-		Amount:    s.priceFor(copies),
+		Amount:    s.priceFor(copies, paperSize, false, false),
 		PayStatus: "unpaid",
 		CreatedAt: time.Now().Unix(),
 	}

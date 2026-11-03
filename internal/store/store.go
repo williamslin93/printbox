@@ -35,6 +35,8 @@ type Job struct {
 	Color      bool   `json:"color"`       // 彩色（false=黑白）
 	Duplex     bool   `json:"duplex"`      // 双面
 	Landscape  bool   `json:"landscape"`   // 横版
+	Refund     bool   `json:"refund"`      // 是否已退款
+	Remark     string `json:"remark"`      // 订单备注
 	CreatedAt  int64  `json:"created_at"`
 	PrintedAt  int64  `json:"printed_at"`
 }
@@ -80,6 +82,8 @@ CREATE TABLE IF NOT EXISTS jobs (
 	color INTEGER DEFAULT 0,
 	duplex INTEGER DEFAULT 0,
 	landscape INTEGER DEFAULT 0,
+	refund INTEGER DEFAULT 0,
+	remark TEXT DEFAULT '',
 	created_at INTEGER,
 	printed_at INTEGER
 );
@@ -130,6 +134,8 @@ func Open(path string) (*Store, error) {
 		"color INTEGER DEFAULT 0",
 		"duplex INTEGER DEFAULT 0",
 		"landscape INTEGER DEFAULT 0",
+		"refund INTEGER DEFAULT 0",
+		"remark TEXT DEFAULT ''",
 	} {
 		_, _ = db.Exec(`ALTER TABLE jobs ADD COLUMN ` + col)
 	}
@@ -149,16 +155,18 @@ func (s *Store) QueryRow(query string, args ...any) *sql.Row {
 
 // ---- 任务/订单 ----
 
+const jobCols = `id,code,filename,file_path,status,printer,copies,paper_size,amount,pay_status,pay_method,paid_amount,color,duplex,landscape,refund,remark,created_at,printed_at`
+
 func (s *Store) CreateJob(j *Job) error {
 	if j.CreatedAt == 0 {
 		j.CreatedAt = time.Now().Unix()
 	}
 	_, err := s.db.Exec(`INSERT INTO jobs
-		(id, code, filename, file_path, status, printer, copies, paper_size, amount, pay_status, pay_method, paid_amount, color, duplex, landscape, created_at, printed_at)
-		VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+		(id, code, filename, file_path, status, printer, copies, paper_size, amount, pay_status, pay_method, paid_amount, color, duplex, landscape, refund, remark, created_at, printed_at)
+		VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
 		j.ID, j.Code, j.Filename, j.FilePath, j.Status, j.Printer,
 		j.Copies, j.PaperSize, j.Amount, j.PayStatus, j.PayMethod, j.PaidAmount,
-		b2i(j.Color), b2i(j.Duplex), b2i(j.Landscape), j.CreatedAt, j.PrintedAt)
+		b2i(j.Color), b2i(j.Duplex), b2i(j.Landscape), b2i(j.Refund), j.Remark, j.CreatedAt, j.PrintedAt)
 	return err
 }
 
@@ -170,17 +178,17 @@ func b2i(b bool) int {
 }
 
 func (s *Store) GetJob(id string) (*Job, error) {
-	return scanJob(s.db.QueryRow(`SELECT id,code,filename,file_path,status,printer,copies,paper_size,amount,pay_status,pay_method,paid_amount,color,duplex,landscape,created_at,printed_at FROM jobs WHERE id=?`, id))
+	return scanJob(s.db.QueryRow(`SELECT `+jobCols+` FROM jobs WHERE id=?`, id))
 }
 
 func (s *Store) GetJobByCode(code string) (*Job, error) {
-	return scanJob(s.db.QueryRow(`SELECT id,code,filename,file_path,status,printer,copies,paper_size,amount,pay_status,pay_method,paid_amount,color,duplex,landscape,created_at,printed_at FROM jobs WHERE code=?`, code))
+	return scanJob(s.db.QueryRow(`SELECT `+jobCols+` FROM jobs WHERE code=?`, code))
 }
 
 // ListJobs 按时间倒序列出任务。payStatus/status 均为可选过滤（空串表示不过滤）。
 // status 可取 pending/printed/failed/rejected。
 func (s *Store) ListJobs(payStatus, status string, limit int) ([]*Job, error) {
-	q := `SELECT id,code,filename,file_path,status,printer,copies,paper_size,amount,pay_status,pay_method,paid_amount,color,duplex,landscape,created_at,printed_at FROM jobs`
+	q := `SELECT ` + jobCols + ` FROM jobs`
 	var args []any
 	var conds []string
 	if payStatus != "" {
@@ -208,7 +216,7 @@ func (s *Store) ListJobs(payStatus, status string, limit int) ([]*Job, error) {
 	var out []*Job
 	for rows.Next() {
 		j := &Job{}
-		if err := rows.Scan(&j.ID, &j.Code, &j.Filename, &j.FilePath, &j.Status, &j.Printer, &j.Copies, &j.PaperSize, &j.Amount, &j.PayStatus, &j.PayMethod, &j.PaidAmount, &j.Color, &j.Duplex, &j.Landscape, &j.CreatedAt, &j.PrintedAt); err != nil {
+		if err := rows.Scan(&j.ID, &j.Code, &j.Filename, &j.FilePath, &j.Status, &j.Printer, &j.Copies, &j.PaperSize, &j.Amount, &j.PayStatus, &j.PayMethod, &j.PaidAmount, &j.Color, &j.Duplex, &j.Landscape, &j.Refund, &j.Remark, &j.CreatedAt, &j.PrintedAt); err != nil {
 			return nil, err
 		}
 		out = append(out, j)
@@ -234,6 +242,18 @@ func (s *Store) SetPayStatus(id, status, method string) error {
 // SetPaidAmount 记录用户确认的实付金额并标记为已支付（待对账）。
 func (s *Store) SetPaidAmount(id, method string, paidAmount int) error {
 	_, err := s.db.Exec(`UPDATE jobs SET pay_status='paid', pay_method=?, paid_amount=? WHERE id=?`, method, paidAmount, id)
+	return err
+}
+
+// SetRefund 标记订单退款状态。
+func (s *Store) SetRefund(id string, refund bool) error {
+	_, err := s.db.Exec(`UPDATE jobs SET refund=? WHERE id=?`, b2i(refund), id)
+	return err
+}
+
+// SetRemark 设置订单备注。
+func (s *Store) SetRemark(id, remark string) error {
+	_, err := s.db.Exec(`UPDATE jobs SET remark=? WHERE id=?`, remark, id)
 	return err
 }
 
@@ -326,7 +346,7 @@ func (s *Store) Summary() (*Summary, error) {
 
 func scanJob(row *sql.Row) (*Job, error) {
 	j := &Job{}
-	err := row.Scan(&j.ID, &j.Code, &j.Filename, &j.FilePath, &j.Status, &j.Printer, &j.Copies, &j.PaperSize, &j.Amount, &j.PayStatus, &j.PayMethod, &j.PaidAmount, &j.Color, &j.Duplex, &j.Landscape, &j.CreatedAt, &j.PrintedAt)
+	err := row.Scan(&j.ID, &j.Code, &j.Filename, &j.FilePath, &j.Status, &j.Printer, &j.Copies, &j.PaperSize, &j.Amount, &j.PayStatus, &j.PayMethod, &j.PaidAmount, &j.Color, &j.Duplex, &j.Landscape, &j.Refund, &j.Remark, &j.CreatedAt, &j.PrintedAt)
 	if err == sql.ErrNoRows {
 		return nil, nil
 	}
@@ -405,4 +425,132 @@ func (s *Store) SetPrinterEnabled(id string, enabled bool) error {
 func (s *Store) DeletePrinter(id string) error {
 	_, err := s.db.Exec(`DELETE FROM printers WHERE id=?`, id)
 	return err
+}
+
+// ---- 计价项 / 店铺信息（本地单机，JSON 存储于 settings） ----
+
+// CalculateItem 计价项：按纸张/颜色/单双面组合定价。
+type CalculateItem struct {
+	ID       string `json:"id"`
+	Name     string `json:"name"`       // 计价项名称，如"黑白 A4 单面"
+	Paper    string `json:"paper"`      // 纸张规格，空=任意
+	Color    int    `json:"color"`      // 0=黑白 1=彩色 -1=任意
+	Duplex   int    `json:"duplex"`     // 0=单面 1=双面 -1=任意
+	Price    int    `json:"price"`      // 单价，单位：分/页
+	Enabled  bool   `json:"enabled"`    // 是否启用
+	Sort     int    `json:"sort"`       // 排序
+}
+
+// DocPaper 文档打印纸张计价（复刻原版店铺设置）。
+type DocPaper struct {
+	Show              bool    `json:"show"`                 // 是否上架
+	Name              string  `json:"name"`                 // 系统纸张名
+	Label             string  `json:"label"`                // 自定义纸张名称
+	Width             float64 `json:"width"`                // 宽 mm
+	Height            float64 `json:"height"`               // 高 mm
+	BlackStatus       int     `json:"black_status"`         // 黑白单面开关 1/0
+	BlackPrice        float64 `json:"black_price"`          // 黑白单面价（元/张）
+	BlackDuplexStatus int     `json:"black_duplex_status"`  // 黑白双面开关
+	BlackDuplexPrice  float64 `json:"black_duplex_price"`   // 黑白双面价
+	ColorStatus       int     `json:"color_status"`         // 彩色单面开关
+	ColorPrice        float64 `json:"color_price"`          // 彩色单面价
+	ColorDuplexStatus int     `json:"color_duplex_status"`  // 彩色双面开关
+	ColorDuplexPrice  float64 `json:"color_duplex_price"`   // 彩色双面价
+}
+
+// PhotoPaper 照片打印纸张计价。
+type PhotoPaper struct {
+	Show       bool    `json:"show"`        // 是否上架
+	Name       string  `json:"name"`        // 系统纸张名
+	Label      string  `json:"label"`       // 自定义纸张名称
+	Width      float64 `json:"width"`       // 宽 mm
+	Height     float64 `json:"height"`      // 高 mm
+	ColorPrice float64 `json:"color_price"` // 彩色价（元/张）
+}
+
+// ShopInfo 店铺信息（自助打印商户侧，复刻原版 self/config + self/data）。
+type ShopInfo struct {
+	Name    string `json:"name"`     // 店铺名称
+	Address string `json:"address"`  // 店铺地址（详细地址）
+	Province string `json:"province"` // 省
+	City    string `json:"city"`      // 市
+	Area    string `json:"area"`      // 区县
+	Lat     string `json:"lat"`       // 纬度
+	Lng     string `json:"lng"`       // 经度
+	Code    string `json:"code"`      // 店铺码
+	Phone   string `json:"phone"`     // 客服电话
+	Wechat  string `json:"wechat"`    // 客服微信
+	Logo    string `json:"logo"`      // 店招 logo
+	Banner  []string `json:"banner"`  // 店招广告图
+	Open    bool   `json:"open"`      // 是否营业
+	Notice  string `json:"notice"`    // 店铺公告
+
+	AuditStatus int `json:"audit_status"` // 打印审核 1/0
+
+	DocStatus  int        `json:"doc_status"`  // 文档打印开关 1/0
+	DocPrinter string     `json:"doc_printer"` // 文档打印机
+	DocPaper   []*DocPaper `json:"doc_paper"`  // 文档纸张计价表
+
+	PhotoStatus  int          `json:"photo_status"`  // 照片打印开关 1/0
+	PhotoPrinter string       `json:"photo_printer"` // 照片打印机
+	PhotoPaper   []*PhotoPaper `json:"photo_paper"`  // 照片纸张计价表
+
+	BlackSingleStatus int `json:"black_single_status"` // 黑白单面全局开关
+	BlackDuplexStatus int `json:"black_duplex_status"` // 黑白双面全局开关
+	ColorSingleStatus int `json:"color_single_status"` // 彩色单面全局开关
+	ColorDuplexStatus int `json:"color_duplex_status"` // 彩色双面全局开关
+
+	CreatedAt int64 `json:"created_at"` // 开通时间
+}
+
+// Machine 一机一码：一台打印设备绑定到一个店铺。
+type Machine struct {
+	ID      string `json:"id"`
+	Name    string `json:"name"`     // 设备名/编号
+	IP      string `json:"ip"`       // 设备 IP
+	Code    string `json:"code"`     // 一机一码
+	Enabled bool   `json:"enabled"`  // 是否启用
+	Remark  string `json:"remark"`   // 备注
+}
+
+// CalcItems 返回计价项列表。
+func (s *Store) CalcItems() ([]*CalculateItem, error) {
+	var items []*CalculateItem
+	if err := s.GetJSONSetting("calculate_items", &items); err != nil && err != sql.ErrNoRows {
+		return nil, err
+	}
+	return items, nil
+}
+
+// SaveCalcItems 保存计价项列表。
+func (s *Store) SaveCalcItems(items []*CalculateItem) error {
+	return s.SetJSONSetting("calculate_items", items)
+}
+
+// ShopInfo 返回店铺信息。
+func (s *Store) ShopInfo() (*ShopInfo, error) {
+	info := &ShopInfo{}
+	if err := s.GetJSONSetting("shop_info", info); err != nil && err != sql.ErrNoRows {
+		return nil, err
+	}
+	return info, nil
+}
+
+// SaveShopInfo 保存店铺信息。
+func (s *Store) SaveShopInfo(info *ShopInfo) error {
+	return s.SetJSONSetting("shop_info", info)
+}
+
+// Machines 返回一机一码设备列表。
+func (s *Store) Machines() ([]*Machine, error) {
+	var list []*Machine
+	if err := s.GetJSONSetting("machines", &list); err != nil && err != sql.ErrNoRows {
+		return nil, err
+	}
+	return list, nil
+}
+
+// SaveMachines 保存一机一码设备列表。
+func (s *Store) SaveMachines(list []*Machine) error {
+	return s.SetJSONSetting("machines", list)
 }

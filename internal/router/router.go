@@ -115,12 +115,12 @@ func New(cfg *config.Config, svc *service.Service) *gin.Engine {
 	})
 
 	r.POST("/getPrinter", func(c *gin.Context) {
-		printers, err := svc.ListPrinters()
+		opts, err := svc.ListPrinterOptions()
 		if err != nil {
 			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 			return
 		}
-		c.JSON(http.StatusOK, gin.H{"code": 0, "data": printers})
+		c.JSON(http.StatusOK, gin.H{"code": 0, "data": opts})
 	})
 
 	// 自动发现局域网 IPP 打印机（管理接口，鉴权：暴露内网打印机 IP/型号）
@@ -451,6 +451,23 @@ func New(cfg *config.Config, svc *service.Service) *gin.Engine {
 		c.JSON(http.StatusOK, gin.H{"code": 0})
 	})
 
+	adminGroup.POST("/api/orders/:id/refund", func(c *gin.Context) {
+		refund := c.PostForm("refund") == "true" || c.PostForm("refund") == "1"
+		if err := svc.SetRefund(c.Param("id"), refund); err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+			return
+		}
+		c.JSON(http.StatusOK, gin.H{"code": 0})
+	})
+
+	adminGroup.POST("/api/orders/:id/remark", func(c *gin.Context) {
+		if err := svc.SetRemark(c.Param("id"), c.PostForm("remark")); err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+			return
+		}
+		c.JSON(http.StatusOK, gin.H{"code": 0})
+	})
+
 	adminGroup.GET("/api/devices", func(c *gin.Context) {
 		devs, _ := svc.ListDevices()
 		banned, _ := svc.ListBanned()
@@ -505,6 +522,152 @@ func New(cfg *config.Config, svc *service.Service) *gin.Engine {
 			return
 		}
 		c.JSON(http.StatusOK, gin.H{"code": 0, "data": gin.H{"path": path}})
+	})
+
+	// ---- 计价项（管理接口，鉴权）----
+	adminGroup.GET("/api/calcitems", func(c *gin.Context) {
+		items, err := svc.ListCalcItems()
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+			return
+		}
+		c.JSON(http.StatusOK, gin.H{"code": 0, "data": items})
+	})
+
+	adminGroup.POST("/api/calcitems", func(c *gin.Context) {
+		var item store.CalculateItem
+		if err := c.ShouldBindJSON(&item); err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+			return
+		}
+		if err := svc.SaveCalcItem(&item); err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+			return
+		}
+		c.JSON(http.StatusOK, gin.H{"code": 0})
+	})
+
+	adminGroup.DELETE("/api/calcitems/:id", func(c *gin.Context) {
+		if err := svc.RemoveCalcItem(c.Param("id")); err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+			return
+		}
+		c.JSON(http.StatusOK, gin.H{"code": 0})
+	})
+
+	// ---- 店铺信息 + 一机一码（管理接口，鉴权）----
+	adminGroup.GET("/api/shop", func(c *gin.Context) {
+		info, err := svc.GetShopInfo()
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+			return
+		}
+		machines, _ := svc.ListMachines()
+		ov, _ := svc.ShopOverview()
+		c.JSON(http.StatusOK, gin.H{"code": 0, "data": gin.H{"shop": info, "machines": machines, "overview": ov, "papers": svc.ListPaperSpecs()}})
+	})
+
+	adminGroup.GET("/api/shop/overview", func(c *gin.Context) {
+		ov, err := svc.ShopOverview()
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+			return
+		}
+		c.JSON(http.StatusOK, gin.H{"code": 0, "data": ov})
+	})
+
+	adminGroup.GET("/api/shop/today", func(c *gin.Context) {
+		st, err := svc.ShopToday()
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+			return
+		}
+		c.JSON(http.StatusOK, gin.H{"code": 0, "data": st})
+	})
+
+	adminGroup.GET("/api/shop/trend", func(c *gin.Context) {
+		days := 7
+		if v := c.Query("days"); v != "" {
+			if n, err := strconv.Atoi(v); err == nil && n > 0 {
+				days = n
+			}
+		}
+		tr, err := svc.ShopTrend(days)
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+			return
+		}
+		c.JSON(http.StatusOK, gin.H{"code": 0, "data": tr})
+	})
+
+	adminGroup.POST("/api/shop/status", func(c *gin.Context) {
+		open := c.PostForm("open") == "true" || c.PostForm("open") == "1"
+		if err := svc.ToggleShopStatus(open); err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+			return
+		}
+		c.JSON(http.StatusOK, gin.H{"code": 0})
+	})
+
+	// 店招图片上传（logo/banner），复用 SaveImage。
+	adminGroup.POST("/api/shop/image", func(c *gin.Context) {
+		file, err := c.FormFile("file")
+		if err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "缺少文件"})
+			return
+		}
+		f, _ := file.Open()
+		defer f.Close()
+		data, _ := io.ReadAll(io.LimitReader(f, 20<<20))
+		path, err := svc.SaveImage(file.Filename, data)
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+			return
+		}
+		c.JSON(http.StatusOK, gin.H{"code": 0, "data": gin.H{"url": path}})
+	})
+
+	adminGroup.POST("/api/shop", func(c *gin.Context) {
+		var info store.ShopInfo
+		if err := c.ShouldBindJSON(&info); err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+			return
+		}
+		if err := svc.SaveShopInfo(&info); err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+			return
+		}
+		c.JSON(http.StatusOK, gin.H{"code": 0, "data": info})
+	})
+
+	adminGroup.POST("/api/shop/machines", func(c *gin.Context) {
+		var m store.Machine
+		if err := c.ShouldBindJSON(&m); err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+			return
+		}
+		if err := svc.SaveMachine(&m); err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+			return
+		}
+		c.JSON(http.StatusOK, gin.H{"code": 0})
+	})
+
+	adminGroup.DELETE("/api/shop/machines/:id", func(c *gin.Context) {
+		if err := svc.RemoveMachine(c.Param("id")); err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+			return
+		}
+		c.JSON(http.StatusOK, gin.H{"code": 0})
+	})
+
+	adminGroup.POST("/api/shop/machines/:id/toggle", func(c *gin.Context) {
+		enabled := c.PostForm("enabled") == "true" || c.PostForm("enabled") == "1"
+		if err := svc.ToggleMachine(c.Param("id"), enabled); err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+			return
+		}
+		c.JSON(http.StatusOK, gin.H{"code": 0})
 	})
 
 	// ---- 打印机管理（管理接口，鉴权）----

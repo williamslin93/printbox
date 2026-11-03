@@ -94,3 +94,26 @@ func (s *Service) ConfirmPaymentByCode(code, method string, paidAmount int) (boo
 func (s *Service) ConfirmPayment(id, method string) error {
 	return s.store.SetPayStatus(id, "confirmed", method)
 }
+
+// ---- 订单明细操作（退款 / 备注） ----
+
+// SetRefund 标记订单退款状态。
+func (s *Service) SetRefund(id string, refund bool) error {
+	if refund {
+		// 退款时同步标记支付状态为已退款
+		if err := s.store.SetPayStatus(id, "refunded", ""); err != nil {
+			return err
+		}
+	}
+	return s.store.SetRefund(id, refund)
+}
+
+// SetRemark 设置订单备注。
+func (s *Service) SetRemark(id, remark string) error {
+	return s.store.SetRemark(id, remark)
+}
+
+// GetOrder 返回单个订单详情。
+func (s *Service) GetOrder(id string) (*store.Job, error) {
+	return s.store.GetJob(id)
+}

@@ -24,7 +24,14 @@ func (e *IPPEngine) uri() string {
 	if e.ssl {
 		scheme = "https"
 	}
-	return fmt.Sprintf("%s://%s:%d%s", scheme, e.host, e.port, e.path)
+	path := e.path
+	if path == "" {
+		path = "/ipp/print"
+	}
+	if path[0] != '/' {
+		path = "/" + path // 归一化：确保队列路径以 / 开头，避免拼成 "631ipp/print"
+	}
+	return fmt.Sprintf("%s://%s:%d%s", scheme, e.host, e.port, path)
 }
 
 func (e *IPPEngine) Print(job Job) error {

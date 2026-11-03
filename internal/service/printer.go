@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net"
 	"sort"
+	"strings"
 	"sync"
 	"time"
 
@@ -40,8 +41,8 @@ func (s *Service) DeletePrinter(id string) error {
 	return s.store.DeletePrinter(id)
 }
 
-// displayPrinterName 把打印机标识（IP/主机名/名称）解析为可读的型号名，
-// 用于打印队列/统计展示，避免直接显示 IP。
+// displayPrinterName 把打印机标识（IP/主机名/名称/URI）解析为可读的型号名，
+// 用于打印队列/统计/下拉展示，避免直接显示 IP。
 func (s *Service) displayPrinterName(name string) string {
 	if name == "" {
 		return name
@@ -52,13 +53,28 @@ func (s *Service) displayPrinterName(name string) string {
 	}
 	for _, p := range ps {
 		if name == p.IP || name == p.Host || name == p.Name || name == p.ID {
-			if p.Model != "" {
-				return p.Model
-			}
-			return p.Name
+			return printerLabel(p)
+		}
+		// 匹配 URI 形式（如 http://192.168.0.71:631/ipp/print、raw://192.168.0.71:9100）
+		if (p.IP != "" && strings.Contains(name, p.IP)) || (p.Host != "" && strings.Contains(name, p.Host)) {
+			return printerLabel(p)
 		}
 	}
 	return name
+}
+
+// printerLabel 返回打印机可读标签：型号优先，其次名称，最后 IP。
+func printerLabel(p *store.Printer) string {
+	if p.Model != "" {
+		return p.Model
+	}
+	if p.Name != "" {
+		return p.Name
+	}
+	if p.IP != "" {
+		return p.IP
+	}
+	return p.Host
 }
 
 // PrinterStatus 单台打印机在线状态。

@@ -57,6 +57,21 @@ pre{background:#0f172a;color:#e2e8f0;padding:14px;border-radius:10px;overflow-x:
 .mt{margin-top:12px}
 .hidden{display:none}
 .view{display:none}.view.on{display:block}
+/* 店铺管理（自助打印） */
+.shop-desc{font-size:13px;color:var(--text)}
+.shop-desc .red{color:var(--danger);font-weight:700}
+.red{color:var(--danger)}
+.empty-box{text-align:center;padding:40px 20px}
+.ptable th,.ptable td{padding:6px 8px;text-align:left;border-bottom:1px solid var(--border);vertical-align:middle;white-space:nowrap}
+.ptable td.pcell{display:flex;align-items:center;gap:4px;min-width:160px;border-bottom:none}
+.ptable td.pcell .hint{margin:0}
+.mini-switch{position:relative;display:inline-block;width:30px;height:17px;flex-shrink:0}
+.mini-switch input{opacity:0;width:0;height:0}
+.mini-switch i{position:absolute;cursor:pointer;inset:0;background:#d1d5db;border-radius:17px;transition:.2s}
+.mini-switch i:before{content:"";position:absolute;width:13px;height:13px;left:2px;top:2px;background:#fff;border-radius:50%;transition:.2s}
+.mini-switch input:checked+i{background:var(--pri)}
+.mini-switch input:checked+i:before{transform:translateX(13px)}
+
 /* 侧边栏收缩 */
 body.side-hidden aside{display:none}
 .side-fab{display:none;position:fixed;top:10px;left:10px;z-index:60;background:#fff;border:1px solid var(--border);border-radius:8px;padding:6px 11px;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.1);font-size:16px}
@@ -89,8 +104,8 @@ body.side-hidden .side-fab{display:block}
 .idp-view{flex:1;position:relative;overflow:hidden;background:#e8eaee;cursor:grab}
 .idp-view.dragging{cursor:grabbing}
 /* 无限画布 DOM 模板化：纸张区域 + 纸张卡片 + 照片格子遮罩 */
-.ip-paper-area{position:absolute;top:26px;left:32px;right:0;bottom:0;display:flex;align-items:center;justify-content:center;overflow:hidden;user-select:none}
-.ip-paper-wrapper{position:relative;transform-origin:0 0;will-change:transform}
+.ip-paper-area{position:absolute;top:26px;left:32px;right:0;bottom:0;overflow:hidden;user-select:none}
+.ip-paper-wrapper{position:absolute;left:0;top:0;transform-origin:0 0;will-change:transform}
 .ip-paper-name-tag{position:absolute;left:0;right:0;bottom:100%;margin-bottom:4px;display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;line-height:18px;color:var(--muted);white-space:nowrap;pointer-events:none;user-select:none}
 .ip-paper-name-left{overflow:hidden;text-overflow:ellipsis}
 .ip-paper-card{position:relative;background:#fff;box-shadow:0 2px 14px rgba(0,0,0,.18);overflow:hidden;display:flex;align-items:center;justify-content:center;transform:translateZ(0)}
@@ -148,7 +163,7 @@ body.side-hidden .side-fab{display:block}
 .ip-crop-hint{position:absolute;left:0;right:0;bottom:0;padding:8px 12px;font-size:12px;color:var(--muted);text-align:center;pointer-events:none;background:rgba(255,255,255,.72)}
 .ip-crop-foot{display:flex;align-items:center;gap:8px;padding:12px 16px;border-top:1px solid var(--border)}
 .ip-crop-foot button{padding:6px 14px;font-size:13px}
-.idp-empty-tip{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:14px;pointer-events:none}
+.ip-result-num{color:#c25b5b;font-weight:700}
 input[type=range]{accent-color:var(--pri);width:100px}
 .switch{position:relative;display:inline-block;width:38px;height:20px;flex-shrink:0;cursor:pointer}
 .switch input{opacity:0;width:0;height:0;position:absolute}
@@ -222,7 +237,8 @@ button.btn-disabled{background:#e5e7eb !important;color:#9ca3af !important;borde
 .ip-cp-preset{width:20px;height:20px;border-radius:4px;border:1px solid var(--border);cursor:pointer;flex-shrink:0;background:#fff}
 .ip-cp-preset.on{outline:2px solid var(--pri);outline-offset:1px}
 .ip-cp-bottom{display:flex;align-items:center;gap:10px;margin-top:12px}
-.ip-cp-hex{flex:1;padding:6px 10px;border:1px solid var(--pri);border-radius:6px;font-size:13px;font-family:ui-monospace,monospace;outline:none;min-width:0}
+.ip-cp-preview{width:32px;height:32px;border-radius:6px;border:1px solid var(--border);overflow:hidden;background:repeating-conic-gradient(#e5e7eb 0 25%,#fff 0 50%) 0 0/8px 8px;flex-shrink:0}
+.ip-cp-preview i{display:block;width:100%;height:100%}
 .ip-cp-clear{background:none;color:var(--text);border:none;padding:6px 10px;font-size:13px;cursor:pointer;flex-shrink:0}
 .ip-cp-clear:hover{color:var(--danger)}
 .ip-cp-ok{background:#fff;color:var(--text);border:1px solid #cbd5e1;border-radius:6px;padding:6px 16px;font-size:13px;cursor:pointer;flex-shrink:0}
@@ -244,6 +260,7 @@ button.btn-disabled{background:#e5e7eb !important;color:#9ca3af !important;borde
     <a data-v="local">🖨️ 本机打印</a>
     <a data-v="idphoto">🖼️ 证件排版</a>
     <div class="group">管理</div>
+    <a data-v="shop">🏪 自助打印</a>
     <a data-v="printers">🖨️ 打印机管理</a>
     <a data-v="logs">📄 打印队列 / 日志</a>
     <a data-v="devices">🌐 网络设备</a>
@@ -547,6 +564,9 @@ button.btn-disabled{background:#e5e7eb !important;color:#9ca3af !important;borde
       <button class="ghost" onclick="ipExport('png')">导出图片</button>
       <button class="ghost" onclick="ipExport('pdf')">导出 PDF</button>
       <button onclick="ipPrint()">打印</button>
+      <button class="ghost" id="ip-panel-btn" onclick="ipTogglePanel()" title="隐藏/显示编辑器面板" style="display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;padding:0">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="1.5" y="2" width="5" height="12" rx="1"/><rect x="9.5" y="2" width="5" height="12" rx="1"/></svg>
+      </button>
     </div>
     <div class="idp-main">
       <!-- 左栏：纸张设置 -->
@@ -602,7 +622,7 @@ button.btn-disabled{background:#e5e7eb !important;color:#9ca3af !important;borde
         </div>
 
         <div class="idp-sec-title" style="margin-top:16px">排版结果</div>
-        <div class="frow"><label>排版张数</label><span id="ip-result" style="color:var(--danger);font-weight:700">3 × 3 = 9 张</span></div>
+        <div class="frow"><label>排版结果</label><span id="ip-result">3 × 3 = <b class="ip-result-num">9</b> 张</span></div>
       </div>
 
       <!-- 中间：无限画布（DOM 模板化：纸张卡片 + 照片格子遮罩 + 角线） -->
@@ -624,7 +644,6 @@ button.btn-disabled{background:#e5e7eb !important;color:#9ca3af !important;borde
             </div>
           </div>
         </div>
-        <div class="idp-empty-tip" id="ip-tip">点击右侧「照片」区域选择照片，或直接把图片拖入此处</div>
       </div>
 
       <!-- 右栏：照片设置（缩放/背景/移动/缩略图上传） -->
@@ -700,7 +719,8 @@ button.btn-disabled{background:#e5e7eb !important;color:#9ca3af !important;borde
         </div>
         <div class="ip-cp-presets" id="ip-cp-presets"></div>
         <div class="ip-cp-bottom">
-          <input type="text" class="ip-cp-hex" id="ip-cp-hex" maxlength="7" placeholder="#000000">
+          <div class="ip-cp-preview" id="ip-cp-preview" title="预览"><i id="ip-cp-preview-fill"></i></div>
+          <div class="grow"></div>
           <button type="button" class="ip-cp-clear" onclick="ipCpClear()">清空</button>
           <button type="button" class="ip-cp-ok" onclick="ipCpConfirm()">确定</button>
         </div>
@@ -726,7 +746,160 @@ button.btn-disabled{background:#e5e7eb !important;color:#9ca3af !important;borde
     <button class="ghost" data-st="printed" onclick="queueTab(this)">已打印</button>
     <button class="ghost" data-st="rejected" onclick="queueTab(this)">已拒绝</button>
   </div>
-  <div class="panel"><div style="overflow-x:auto"><table><thead><tr><th>取件码</th><th>文件</th><th>来源</th><th>打印机</th><th>份数</th><th>横版</th><th>颜色</th><th>单双面</th><th>纸张</th><th>金额</th><th>支付</th><th>状态</th><th>时间</th><th>操作</th></tr></thead><tbody id="o-list"></tbody></table></div></div>
+  <div class="panel"><div style="overflow-x:auto"><table><thead><tr><th>取件码</th><th>文件</th><th>来源</th><th>打印机</th><th>份数</th><th>横版</th><th>颜色</th><th>单双面</th><th>纸张</th><th>金额</th><th>支付</th><th>状态</th><th>退款</th><th>备注</th><th>时间</th><th>操作</th></tr></thead><tbody id="o-list"></tbody></table></div></div>
+</div>
+
+<!-- 店铺管理（自助打印：开店后概览 + 店铺设置，复刻原版 self/data + self/config） -->
+<div class="view" id="v-shop">
+  <div class="pagehead"><h1>自助打印 · 店铺</h1>
+    <div class="row">
+      <div class="seg" id="shop-tabs">
+        <button class="on" data-tab="data" onclick="shopTab('data')">开店后概览</button>
+        <button data-tab="config" onclick="shopTab('config')">店铺设置</button>
+      </div>
+      <button class="ghost" onclick="loadShop()">刷新</button>
+    </div>
+  </div>
+
+  <!-- 开店后概览（data） -->
+  <div id="shop-data">
+    <!-- 未开店空状态 -->
+    <div class="panel hidden" id="shop-empty">
+      <div class="empty-box">
+        <div style="font-size:40px">🏪</div>
+        <div class="hint" style="margin:12px 0 16px">请配置自助打印服务</div>
+        <button onclick="shopTab('config')">我要开店</button>
+      </div>
+    </div>
+
+    <!-- 已开店 -->
+    <div id="shop-overview">
+      <div class="panel">
+        <div class="row" style="justify-content:space-between">
+          <div class="row">
+            <b style="font-size:18px" id="ov-name">-</b>
+            <span class="tag confirmed" id="ov-status">营业</span>
+          </div>
+          <div class="row">
+            <label>营业状态</label>
+            <label class="switch"><input type="checkbox" id="ov-open" onchange="toggleShopStatus()"><i></i></label>
+            <button class="ghost" onclick="shopTab('config')">店铺设置</button>
+          </div>
+        </div>
+        <div class="shop-desc mt">
+          <div class="row">
+            <label>订单数量：</label><b id="ov-order-total">0</b><span class="hint" style="margin:0">个</span>
+            <span class="hint">- 退款订单</span><b id="ov-refund-total" class="red">0</b><span class="hint">个 = 有效订单</span><b id="ov-valid" class="red">0</b><span class="hint">个</span>
+          </div>
+          <div class="row mt">
+            <label>账款明细：订单金额 ￥</label><b id="ov-order-amount" class="red">0.000</b>
+            <span class="hint">，退款金额 ￥</span><b id="ov-refund-amount" class="red">0.000</b>
+            <span class="hint">。收益金额 ￥</span><b id="ov-profit" class="red">0.000</b>
+            <span class="hint"> - 已提现：￥</span><b id="ov-cash" class="red">0.000</b>
+            <span class="hint"> = 可提现：￥</span><b id="ov-avail" class="red">0.000</b>
+          </div>
+          <div class="row mt"><label>开通时间：</label><span id="ov-created">-</span></div>
+        </div>
+      </div>
+
+      <div class="cards">
+        <div class="card"><div class="label">今日订单数量</div><div class="value" id="td-order">0</div></div>
+        <div class="card"><div class="label">今日订单金额</div><div class="value" id="td-amount">¥0.000</div></div>
+        <div class="card"><div class="label">今日退款金额</div><div class="value" id="td-refund">¥0.000</div></div>
+        <div class="card"><div class="label">今日收益金额</div><div class="value" id="td-profit">¥0.000</div></div>
+        <div class="card"><div class="label">今日打印份数</div><div class="value" id="td-copies">0</div></div>
+        <div class="card"><div class="label">今日纸张页数</div><div class="value" id="td-pages">0</div></div>
+      </div>
+
+      <div class="panel">
+        <div class="row" style="justify-content:space-between">
+          <div class="row" id="trend-btns">
+            <button class="ghost" data-days="7" onclick="setTrendDays(7)">近7天</button>
+            <button class="ghost" data-days="15" onclick="setTrendDays(15)">近15天</button>
+            <button class="ghost" data-days="30" onclick="setTrendDays(30)">近30天</button>
+          </div>
+        </div>
+        <canvas id="shop-trend" style="width:100%;height:320px" class="mt"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <!-- 店铺设置（config） -->
+  <div id="shop-config" class="hidden">
+    <div class="panel">
+      <h2>基本信息</h2>
+      <div class="row">
+        <label>店铺名称</label><input type="text" id="sc-name" style="width:200px" placeholder="2~8字，必填" maxlength="8">
+        <label>客服电话</label><input type="text" id="sc-phone" style="width:150px" placeholder="选填">
+        <label>客服微信</label><input type="text" id="sc-wechat" style="width:150px" placeholder="选填">
+      </div>
+      <div class="row mt">
+        <label>省份</label><input type="text" id="sc-province" style="width:110px" placeholder="必填">
+        <label>城市</label><input type="text" id="sc-city" style="width:110px" placeholder="必填">
+        <label>区县</label><input type="text" id="sc-area" style="width:110px" placeholder="必填">
+        <label>经度</label><input type="text" id="sc-lng" style="width:110px" placeholder="选填">
+        <label>纬度</label><input type="text" id="sc-lat" style="width:110px" placeholder="选填">
+      </div>
+      <div class="row mt">
+        <label>详细地址</label><input type="text" id="sc-address" style="flex:1" placeholder="选填">
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>文档打印</h2>
+      <div class="row">
+        <label>开关</label>
+        <label class="switch"><input type="checkbox" id="sc-doc-status" onchange="docStatusChanged()"><i></i></label>
+        <label>文档打印机</label>
+        <select id="sc-doc-printer" style="width:220px" onchange="docStatusChanged()"><option value="">请选择文档打印机</option></select>
+      </div>
+      <div id="sc-doc-paper-box" class="mt hidden">
+        <div style="overflow-x:auto"><table class="ptable">
+          <thead><tr><th>选择</th><th>自定纸张名称</th><th>系统纸张名称</th><th>尺寸</th><th>黑白单面</th><th>黑白双面</th><th>彩色单面</th><th>彩色双面</th></tr></thead>
+          <tbody id="sc-doc-paper"></tbody>
+        </table></div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>照片打印</h2>
+      <div class="row">
+        <label>开关</label>
+        <label class="switch"><input type="checkbox" id="sc-photo-status" onchange="photoStatusChanged()"><i></i></label>
+        <label>照片打印机</label>
+        <select id="sc-photo-printer" style="width:220px" onchange="photoStatusChanged()"><option value="">请选择照片打印机</option></select>
+      </div>
+      <div id="sc-photo-paper-box" class="mt hidden">
+        <div style="overflow-x:auto"><table class="ptable">
+          <thead><tr><th>选择</th><th>自定纸张名称</th><th>系统纸张名称</th><th>尺寸</th><th>彩色</th></tr></thead>
+          <tbody id="sc-photo-paper"></tbody>
+        </table></div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>打印审核</h2>
+      <div class="row">
+        <label>开关</label>
+        <label class="switch"><input type="checkbox" id="sc-audit"><i></i></label>
+        <span class="hint" style="margin:0">开启后，请在订单明细中点击【打印】按钮后才会执行打印。</span>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>店招广告</h2>
+      <div class="row">
+        <label>店招 Logo</label><input type="file" id="sc-logo-file" accept="image/*" onchange="uploadShopImg('logo')">
+        <img id="sc-logo-img" class="hidden" style="width:56px;height:56px;object-fit:contain;border:1px solid var(--border);border-radius:6px">
+        <label>店招广告图</label><input type="file" id="sc-banner-file" accept="image/*" onchange="uploadShopImg('banner')">
+        <span id="sc-banner-imgs" class="row"></span>
+      </div>
+    </div>
+
+    <div class="panel">
+      <button style="width:100%;padding:12px" onclick="saveShopConfig()">确定</button>
+    </div>
+  </div>
 </div>
 
 <!-- 打印机管理 -->
@@ -841,7 +1014,7 @@ function switchView(v){
   document.querySelectorAll('#nav a').forEach(x=>x.classList.toggle('on', x.dataset.v===v));
   document.querySelectorAll('.view').forEach(x=>x.classList.remove('on'));
   const el=$('v-'+v); if(el) el.classList.add('on');
-  ({home:loadHome, air:loadShares, logs:loadOrders, devices:loadDevices, settings:loadBilling, account:loadAccount, printers:loadPrinters, storage:loadStorage, local:loadLocal, idphoto:ipShow, api:loadApi})[v]?.();
+  ({home:loadHome, air:loadShares, logs:loadOrders, devices:loadDevices, settings:loadBilling, account:loadAccount, printers:loadPrinters, storage:loadStorage, local:loadLocal, idphoto:ipShow, api:loadApi, shop:loadShop})[v]?.();
 }
 
 /* 首页 */
@@ -1376,6 +1549,7 @@ function airCopyUrl(){
 
 /* 通用转义 */
 function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function escAttr(s){ return String(s==null?'':s).replace(/["&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
 function cssEsc(s){ return String(s).replace(/"/g,'\\"'); }
 
 /* 侧边栏 & 声音提示 */
@@ -1406,7 +1580,12 @@ async function loadLocal(){
     const r=await api('/getPrinter',{method:'POST'});
     const sel=$('l-printer');
     sel.innerHTML='<option value="">默认打印机</option>';
-    (r.data||[]).forEach(p=>{const o=document.createElement('option');o.value=p;o.textContent=p;sel.appendChild(o);});
+    (r.data||[]).forEach(p=>{
+      const o=document.createElement('option');
+      if(typeof p==='string'){o.value=p;o.textContent=p;}
+      else{o.value=p.value;o.textContent=p.label||p.value;}
+      sel.appendChild(o);
+    });
   }catch(e){}
 }
 function localSub(t){
@@ -1427,7 +1606,12 @@ async function loadLocalPrinters(){
   try{
     const r=await api('/getPrinter',{method:'POST'});
     const sel=$('l-printer');
-    (r.data||[]).forEach(p=>{const o=document.createElement('option');o.value=p;o.textContent=p;sel.appendChild(o);});
+    (r.data||[]).forEach(p=>{
+      const o=document.createElement('option');
+      if(typeof p==='string'){o.value=p;o.textContent=p;}
+      else{o.value=p.value;o.textContent=p.label||p.value;}
+      sel.appendChild(o);
+    });
   }catch(e){}
 }
 function setLocalFile(f){
@@ -1512,8 +1696,15 @@ async function loadOrders(){
     }else if(o.status==='printed'){
       ops+=`<button class="btn-disabled" disabled>已允许</button><button class="btn-disabled" disabled>已打印</button>`;
     }
-    return `<tr><td>${o.code||'-'}</td><td>${o.filename||''}</td><td>${srcName(o.pay_method)}</td><td>${o.printer||'-'}</td><td>${o.copies}</td><td>${o.landscape?'是':'否'}</td><td>${o.color?'彩色':'黑白'}</td><td>${o.duplex?'双面':'单面'}</td><td>${o.paper_size||''}</td><td>${o.amount>0?fmt(o.amount):'免费'}</td><td><span class="tag ${o.pay_status}">${{unpaid:'待支付',paid:'待对账',confirmed:'已确认'}[o.pay_status]}</span></td><td><span class="tag ${o.status==='printed'?'confirmed':o.status==='rejected'?'unpaid':'paid'}">${stTag(o.status)}</span></td><td>${ts(o.created_at)}</td><td>${ops}</td></tr>`;
-  }).join('')||'<tr><td colspan=11 class="hint">暂无数据</td></tr>';
+    // 退款 / 备注
+    ops+= o.refund
+      ? `<button class="warn" onclick="refundOp('${o.id}',false)">撤销退款</button>`
+      : `<button class="warn" onclick="refundOp('${o.id}',true)">退款</button>`;
+    ops+=`<button class="ghost" onclick="remarkOp('${o.id}')">备注</button>`;
+    const payTag={unpaid:'待支付',paid:'待对账',confirmed:'已确认',refunded:'已退款'}[o.pay_status];
+    const refundTag=o.refund?'<span class="tag unpaid">已退款</span>':'—';
+    return `<tr><td>${o.code||'-'}</td><td>${o.filename||''}</td><td>${srcName(o.pay_method)}</td><td>${o.printer||'-'}</td><td>${o.copies}</td><td>${o.landscape?'是':'否'}</td><td>${o.color?'彩色':'黑白'}</td><td>${o.duplex?'双面':'单面'}</td><td>${o.paper_size||''}</td><td>${o.amount>0?fmt(o.amount):'免费'}</td><td><span class="tag ${o.pay_status}">${payTag}</span></td><td><span class="tag ${o.status==='printed'?'confirmed':o.status==='rejected'?'unpaid':'paid'}">${stTag(o.status)}</span></td><td>${refundTag}</td><td>${esc(o.remark||'')}</td><td>${ts(o.created_at)}</td><td>${ops}</td></tr>`;
+  }).join('')||'<tr><td colspan=16 class="hint">暂无数据</td></tr>';
 }
 async function queueOp(id,act){
   const r=await api('/api/queue/'+id+'/'+act,{method:'POST',body:'{}'});
@@ -1521,6 +1712,19 @@ async function queueOp(id,act){
   loadOrders();
 }
 async function payOp(id,act){ await api('/api/orders/'+id+'/'+act,{method:'POST',body:'method=wechat'}); loadOrders(); }
+async function refundOp(id,refund){
+  if(refund && !confirm('确认将该订单标记为已退款？'))return;
+  const r=await api('/api/orders/'+id+'/refund',{method:'POST',body:'refund='+refund});
+  if(r.code!==0)alert(r.error||'操作失败');
+  loadOrders();
+}
+async function remarkOp(id){
+  const cur=(await api('/api/orders')).data?.find(o=>o.id===id)?.remark||'';
+  const v=prompt('订单备注：',cur);
+  if(v===null)return;
+  await api('/api/orders/'+id+'/remark',{method:'POST',body:'remark='+encodeURIComponent(v)});
+  loadOrders();
+}
 async function exportCSV(){
   const list=(await api('/api/queue')).data||[];
   let csv='取件码,文件名,来源,打印机,纸张,份数,金额(元),支付状态,打印状态,时间\n';
@@ -1538,6 +1742,309 @@ async function loadDevices(){
   }).join('')||'<tr><td colspan=3 class="hint">暂无设备记录</td></tr>';
 }
 async function dev(ip,act){ await api('/api/devices/'+act,{method:'POST',body:'ip='+encodeURIComponent(ip)}); loadDevices(); }
+
+/* 店铺管理（自助打印：开店后概览 + 店铺设置，复刻原版 self/data + self/config） */
+let SHOP = {shop:null, overview:null, papers:[], printers:[], trendDays:7, trendChart:null};
+
+function shopTab(tab){
+  document.querySelectorAll('#shop-tabs button').forEach(b=>b.classList.toggle('on', b.dataset.tab===tab));
+  $('shop-data').classList.toggle('hidden', tab!=='data');
+  $('shop-config').classList.toggle('hidden', tab!=='config');
+}
+
+async function loadShop(){
+  const d=(await api('/api/shop')).data||{};
+  SHOP.shop=d.shop||{};
+  SHOP.overview=d.overview||{};
+  SHOP.papers=d.papers||[];
+  renderShopOverview();
+  renderShopConfig();
+  loadShopToday();
+  loadShopTrend();
+}
+
+/* ---- 概览 ---- */
+function renderShopOverview(){
+  const s=SHOP.shop, ov=SHOP.overview||{};
+  const hasCode=!!(s && s.code);
+  $('shop-empty').classList.toggle('hidden', hasCode);
+  $('shop-overview').classList.toggle('hidden', !hasCode);
+  if(!hasCode) return;
+
+  $('ov-name').textContent=s.name||'-';
+  const open = s.open!==false;
+  $('ov-open').checked=open;
+  $('ov-status').textContent=open?'营业':'打烊';
+  $('ov-status').className='tag '+(open?'confirmed':'unpaid');
+
+  $('ov-order-total').textContent=ov.order_total||0;
+  $('ov-refund-total').textContent=ov.refund_total||0;
+  $('ov-valid').textContent=(ov.order_total||0)-(ov.refund_total||0);
+  $('ov-order-amount').textContent=yuan3(ov.order_amount);
+  $('ov-refund-amount').textContent=yuan3(ov.refund_amount);
+  $('ov-profit').textContent=yuan3(ov.profit_amount);
+  $('ov-cash').textContent=yuan3(ov.cash_amount);
+  $('ov-avail').textContent=yuan3((ov.profit_amount||0)-(ov.cash_amount||0));
+  $('ov-created').textContent=s.created_at?new Date(s.created_at*1000).toLocaleString('zh-CN'):'-';
+}
+
+async function toggleShopStatus(){
+  const open=$('ov-open').checked;
+  await api('/api/shop/status',{method:'POST',body:'open='+open});
+  $('ov-status').textContent=open?'营业':'打烊';
+  $('ov-status').className='tag '+(open?'confirmed':'unpaid');
+  toast(open?'已营业':'已打烊');
+}
+
+async function loadShopToday(){
+  const t=(await api('/api/shop/today')).data||{};
+  $('td-order').textContent=t.order||0;
+  $('td-amount').textContent=yuan3(t.amount);
+  $('td-refund').textContent=yuan3(t.refund);
+  $('td-profit').textContent=yuan3(t.profit_amount);
+  $('td-copies').textContent=t.copies||0;
+  $('td-pages').textContent=t.pages||0;
+}
+
+async function loadShopTrend(){
+  const tr=(await api('/api/shop/trend?days='+SHOP.trendDays)).data||[];
+  document.querySelectorAll('#trend-btns button').forEach(b=>b.classList.toggle('on', parseInt(b.dataset.days)===SHOP.trendDays));
+  drawShopTrend(tr);
+}
+
+function setTrendDays(d){ SHOP.trendDays=d; loadShopTrend(); }
+
+function drawShopTrend(tr){
+  const cv=$('shop-trend'); if(!cv) return;
+  const ctx=cv.getContext('2d');
+  // 高清适配
+  const dpr=window.devicePixelRatio||1;
+  const W=cv.clientWidth||600, H=320;
+  cv.width=W*dpr; cv.height=H*dpr; cv.style.height=H+'px';
+  ctx.scale(dpr,dpr);
+  ctx.clearRect(0,0,W,H);
+  const pad={l:44,r:16,t:20,b:34};
+  const iw=W-pad.l-pad.r, ih=H-pad.t-pad.b;
+  const dates=tr.map(p=>p.date.slice(5)); // MM-DD
+  const max=Math.max(1, ...tr.map(p=>Math.max(p.doc||0,p.photo||0,p.all||0)));
+  const stepY=ih/4;
+  const grid=()=>{ ctx.strokeStyle='#e5e7eb'; ctx.lineWidth=1; ctx.font='11px sans-serif'; ctx.fillStyle='#9ca3af';
+    for(let i=0;i<=4;i++){ const y=pad.t+ih-i*stepY; ctx.beginPath(); ctx.moveTo(pad.l,y); ctx.lineTo(W-pad.r,y); ctx.stroke();
+      ctx.textAlign='right'; ctx.fillText(String(Math.round(max*i/4)), pad.l-8, y+4); }
+  };
+  const line=(data,color,label)=>{ if(!data.length) return; ctx.strokeStyle=color; ctx.lineWidth=2; ctx.beginPath();
+    data.forEach((v,i)=>{ const x=pad.l+(data.length===1?iw/2:i*(iw/(data.length-1))); const y=pad.t+ih-(v/max)*ih;
+      i===0?ctx.moveTo(x,y):ctx.lineTo(x,y); }); ctx.stroke();
+    // 图例
+    ctx.fillStyle=color; const lx=pad.l+ (label==='文档'?0:(label==='照片'?50:100)); ctx.fillRect(lx,6,10,3); ctx.fillStyle='#6b7280'; ctx.textAlign='left'; ctx.font='11px sans-serif'; ctx.fillText(label,lx+13,10);
+  };
+  grid();
+  line(tr.map(p=>p.doc), '#2563eb','文档');
+  line(tr.map(p=>p.photo), '#f59e0b','照片');
+  line(tr.map(p=>p.all), '#16a34a','全部打印');
+  // x 轴
+  ctx.fillStyle='#9ca3af'; ctx.textAlign='center'; ctx.font='11px sans-serif';
+  if(dates.length){ const step=Math.max(1, Math.floor(dates.length/8));
+    dates.forEach((d,i)=>{ if(i%step===0 || i===dates.length-1){ const x=pad.l+(dates.length===1?iw/2:i*(iw/(dates.length-1))); ctx.fillText(d,x,H-10); } });
+  }
+}
+
+/* ---- 设置 ---- */
+function renderShopConfig(){
+  const s=SHOP.shop;
+  $('sc-name').value=s.name||'';
+  $('sc-phone').value=s.phone||'';
+  $('sc-wechat').value=s.wechat||'';
+  $('sc-province').value=s.province||'';
+  $('sc-city').value=s.city||'';
+  $('sc-area').value=s.area||'';
+  $('sc-lng').value=s.lng||'';
+  $('sc-lat').value=s.lat||'';
+  $('sc-address').value=s.address||'';
+  $('sc-doc-status').checked=(s.doc_status===1);
+  $('sc-photo-status').checked=(s.photo_status===1);
+  $('sc-audit').checked=(s.audit_status===1);
+  // 打印机下拉
+  fillPrinterSelect('sc-doc-printer', s.doc_printer);
+  fillPrinterSelect('sc-photo-printer', s.photo_printer);
+  // logo / banner
+  if(s.logo){ $('sc-logo-img').src=s.logo; $('sc-logo-img').classList.remove('hidden'); }
+  else { $('sc-logo-img').classList.add('hidden'); }
+  renderBannerImgs(s.banner||[]);
+  docStatusChanged();
+  photoStatusChanged();
+}
+
+async function fillPrinterSelect(id, selected){
+  const r=await api('/api/printers');
+  const opts=(r.data||[]).map(p=>({value:p.name,label:p.model||p.name}));
+  const sel=$(id);
+  const cur=sel.value||selected||'';
+  sel.innerHTML='<option value="">'+(id==='sc-doc-printer'?'请选择文档打印机':'请选择照片打印机')+'</option>'
+    +opts.map(o=>`<option value="${escAttr(o.value)}" ${o.value===cur?'selected':''}>${esc(o.label||o.value)}</option>`).join('');
+  if(cur) sel.value=cur;
+}
+
+function renderBannerImgs(banners){
+  $('sc-banner-imgs').innerHTML=(banners||[]).map((b,i)=>`<img src="${escAttr(b)}" style="width:56px;height:56px;object-fit:contain;border:1px solid var(--border);border-radius:6px" title="广告图${i+1}">`).join('');
+}
+
+function docStatusChanged(){
+  const on=$('sc-doc-status').checked && $('sc-doc-printer').value;
+  $('sc-doc-paper-box').classList.toggle('hidden', !on);
+  if(on) renderDocPapers();
+}
+function photoStatusChanged(){
+  const on=$('sc-photo-status').checked && $('sc-photo-printer').value;
+  $('sc-photo-paper-box').classList.toggle('hidden', !on);
+  if(on) renderPhotoPapers();
+}
+
+function renderDocPapers(){
+  const saved=(SHOP.shop.doc_paper)||[];
+  const rows=SHOP.papers.map(p=>{
+    const ex=saved.find(x=>x.name===p.name)||{};
+    return {show:!!ex.show, label:ex.label||p.name, name:p.name, width:p.width, height:p.height,
+      black_status:ex.black_status||0, black_price:ex.black_price??0.1,
+      black_duplex_status:ex.black_duplex_status||0, black_duplex_price:ex.black_duplex_price??0.1,
+      color_status:ex.color_status||0, color_price:ex.color_price??0.1,
+      color_duplex_status:ex.color_duplex_status||0, color_duplex_price:ex.color_duplex_price??0.1};
+  });
+  $('sc-doc-paper').innerHTML=rows.map(r=>`<tr>
+    <td><input type="checkbox" data-paper="${escAttr(r.name)}" ${r.show?'checked':''} onchange="docPaperToggle('${escAttr(r.name)}')"></td>
+    <td><input type="text" data-paper="${escAttr(r.name)}" data-f="label" value="${escAttr(r.label)}" ${r.show?'':'disabled'} style="width:110px" maxlength="20"></td>
+    <td>${esc(r.name)}</td>
+    <td>${paperSize(r.width,r.height)}</td>
+    <td class="pcell"><label class="mini-switch"><input type="checkbox" data-paper="${escAttr(r.name)}" data-f="black_status" ${r.black_status?'checked':''} onchange="docSubToggle('${escAttr(r.name)}','black_status')"><i></i></label><input type="number" data-paper="${escAttr(r.name)}" data-f="black_price" value="${r.black_price}" step="0.1" min="0.01" style="width:64px" ${r.black_status?'':'disabled'}><span class="hint" style="margin:0">元/张</span></td>
+    <td class="pcell"><label class="mini-switch"><input type="checkbox" data-paper="${escAttr(r.name)}" data-f="black_duplex_status" ${r.black_duplex_status?'checked':''} onchange="docSubToggle('${escAttr(r.name)}','black_duplex_status')"><i></i></label><input type="number" data-paper="${escAttr(r.name)}" data-f="black_duplex_price" value="${r.black_duplex_price}" step="0.1" min="0.01" style="width:64px" ${r.black_duplex_status?'':'disabled'}><span class="hint" style="margin:0">元/张</span></td>
+    <td class="pcell"><label class="mini-switch"><input type="checkbox" data-paper="${escAttr(r.name)}" data-f="color_status" ${r.color_status?'checked':''} onchange="docSubToggle('${escAttr(r.name)}','color_status')"><i></i></label><input type="number" data-paper="${escAttr(r.name)}" data-f="color_price" value="${r.color_price}" step="0.1" min="0.01" style="width:64px" ${r.color_status?'':'disabled'}><span class="hint" style="margin:0">元/张</span></td>
+    <td class="pcell"><label class="mini-switch"><input type="checkbox" data-paper="${escAttr(r.name)}" data-f="color_duplex_status" ${r.color_duplex_status?'checked':''} onchange="docSubToggle('${escAttr(r.name)}','color_duplex_status')"><i></i></label><input type="number" data-paper="${escAttr(r.name)}" data-f="color_duplex_price" value="${r.color_duplex_price}" step="0.1" min="0.01" style="width:64px" ${r.color_duplex_status?'':'disabled'}><span class="hint" style="margin:0">元/张</span></td>
+  </tr>`).join('');
+}
+
+function renderPhotoPapers(){
+  const saved=(SHOP.shop.photo_paper)||[];
+  const rows=SHOP.papers.map(p=>{
+    const ex=saved.find(x=>x.name===p.name)||{};
+    return {show:!!ex.show, label:ex.label||p.name, name:p.name, width:p.width, height:p.height, color_price:ex.color_price??0.1};
+  });
+  $('sc-photo-paper').innerHTML=rows.map(r=>`<tr>
+    <td><input type="checkbox" data-paper="${escAttr(r.name)}" ${r.show?'checked':''} onchange="photoPaperToggle('${escAttr(r.name)}')"></td>
+    <td><input type="text" data-paper="${escAttr(r.name)}" data-f="label" value="${escAttr(r.label)}" ${r.show?'':'disabled'} style="width:110px" maxlength="20"></td>
+    <td>${esc(r.name)}</td>
+    <td>${paperSize(r.width,r.height)}</td>
+    <td class="pcell"><input type="number" data-paper="${escAttr(r.name)}" data-f="color_price" value="${r.color_price}" step="0.1" min="0.01" style="width:64px" ${r.show?'':'disabled'}><span class="hint" style="margin:0">元/张</span></td>
+  </tr>`).join('');
+}
+
+function docPaperToggle(name){
+  const row=[...document.querySelectorAll(`#sc-doc-paper input[type=checkbox][data-paper="${name}"]`)];
+  const chk=row[0]; const show=chk.checked;
+  document.querySelectorAll(`#sc-doc-paper [data-paper="${name}"]`).forEach(el=>{
+    if(el.tagName==='INPUT' && el.type==='text') el.disabled=!show;
+    if(el.type==='number') el.disabled=!show;
+  });
+  // 同步子开关价格禁用
+  ['black_status','black_duplex_status','color_status','color_duplex_status'].forEach(f=>{
+    const c=document.querySelector(`#sc-doc-paper input[data-f="${f}"][data-paper="${name}"]`);
+    const n=document.querySelector(`#sc-doc-paper input[data-f="${f.replace('_status','_price')}"][data-paper="${name}"]`);
+    if(c&&n) n.disabled=!(show && c.checked);
+  });
+}
+function docSubToggle(name, f){
+  const c=document.querySelector(`#sc-doc-paper input[data-f="${f}"][data-paper="${name}"]`);
+  const priceF=f.replace('_status','_price');
+  const n=document.querySelector(`#sc-doc-paper input[data-f="${priceF}"][data-paper="${name}"]`);
+  if(c&&n) n.disabled=!c.checked;
+}
+function photoPaperToggle(name){
+  const show=document.querySelector(`#sc-photo-paper input[type=checkbox][data-paper="${name}"]`).checked;
+  document.querySelectorAll(`#sc-photo-paper [data-paper="${name}"]`).forEach(el=>{
+    if(el.type==='text'||el.type==='number') el.disabled=!show;
+  });
+}
+
+async function saveShopConfig(){
+  const name=$('sc-name').value.trim();
+  if(!name){ toast('店铺名称不能为空','error'); return; }
+  const province=$('sc-province').value.trim(), city=$('sc-city').value.trim(), area=$('sc-area').value.trim();
+  if(!province||!city||!area){ toast('省地市不能为空！','error'); return; }
+  const banners=(SHOP.shop.banner)||[];
+  if(!banners.length){ toast('店招广告不能为空！','error'); return; }
+  const docStatus=$('sc-doc-status').checked?1:0, photoStatus=$('sc-photo-status').checked?1:0;
+  if(!docStatus&&!photoStatus){ toast('文档打印或照片打印不能同时关闭！','error'); return; }
+  const docPrinter=$('sc-doc-printer').value, photoPrinter=$('sc-photo-printer').value;
+  if(docStatus===1&&!docPrinter){ toast('文档打印机不能为空！','error'); return; }
+  if(photoStatus===1&&!photoPrinter){ toast('照片打印机不能为空！','error'); return; }
+
+  // 收集文档纸张
+  const docPaper=collectDocPapers();
+  if(docStatus===1){
+    for(const p of docPaper){ if(p.show && (p.black_price===0||p.black_duplex_price===0||p.color_price===0||p.color_duplex_price===0)){ toast('文档不能有0元纸张！','error'); return; } }
+  }
+  const photoPaper=collectPhotoPapers();
+  if(photoStatus===1){
+    for(const p of photoPaper){ if(p.show && p.color_price===0){ toast('照片不能有0元纸张！','error'); return; } }
+  }
+
+  const body=JSON.stringify({
+    name, phone:$('sc-phone').value.trim(), wechat:$('sc-wechat').value.trim(),
+    province, city, area, lng:$('sc-lng').value.trim(), lat:$('sc-lat').value.trim(),
+    address:$('sc-address').value.trim(), logo:SHOP.shop.logo||'', banner:banners,
+    audit_status:$('sc-audit').checked?1:0,
+    doc_status:docStatus, doc_printer:docPrinter, doc_paper:docPaper,
+    photo_status:photoStatus, photo_printer:photoPrinter, photo_paper:photoPaper,
+    black_single_status:1, black_duplex_status:1, color_single_status:1, color_duplex_status:1,
+    code:SHOP.shop.code||'', open:SHOP.shop.open!==false
+  });
+  const r=await api('/api/shop',{method:'POST',headers:{'Content-Type':'application/json'},body});
+  if(r.code!==0){ toast(r.error||'保存失败','error'); return; }
+  toast('店铺设置已保存');
+  await loadShop();
+}
+
+function collectDocPapers(){
+  const rows=[...document.querySelectorAll('#sc-doc-paper tr')];
+  return rows.map(tr=>{
+    const name=tr.querySelector('input[type=checkbox]').dataset.paper;
+    const show=tr.querySelector('input[type=checkbox]').checked;
+    const get=(f)=>tr.querySelector(`input[data-f="${f}"]`)?.value;
+    const label=get('label')||name;
+    const spec=SHOP.papers.find(p=>p.name===name)||{width:0,height:0};
+    return {show, name, label, width:spec.width, height:spec.height,
+      black_status:tr.querySelector('input[data-f="black_status"]').checked?1:0, black_price:parseFloat(get('black_price'))||0,
+      black_duplex_status:tr.querySelector('input[data-f="black_duplex_status"]').checked?1:0, black_duplex_price:parseFloat(get('black_duplex_price'))||0,
+      color_status:tr.querySelector('input[data-f="color_status"]').checked?1:0, color_price:parseFloat(get('color_price'))||0,
+      color_duplex_status:tr.querySelector('input[data-f="color_duplex_status"]').checked?1:0, color_duplex_price:parseFloat(get('color_duplex_price'))||0};
+  });
+}
+function collectPhotoPapers(){
+  const rows=[...document.querySelectorAll('#sc-photo-paper tr')];
+  return rows.map(tr=>{
+    const name=tr.querySelector('input[type=checkbox]').dataset.paper;
+    const show=tr.querySelector('input[type=checkbox]').checked;
+    const label=tr.querySelector('input[data-f="label"]')?.value||name;
+    const spec=SHOP.papers.find(p=>p.name===name)||{width:0,height:0};
+    return {show, name, label, width:spec.width, height:spec.height, color_price:parseFloat(tr.querySelector('input[data-f="color_price"]')?.value)||0};
+  });
+}
+
+async function uploadShopImg(kind){
+  const f=(kind==='logo'?$('sc-logo-file'):$('sc-banner-file')).files[0];
+  if(!f) return;
+  const fd=new FormData(); fd.append('file', f);
+  const r=await api('/api/shop/image',{method:'POST',body:fd});
+  if(r.code!==0){ toast(r.error||'上传失败','error'); return; }
+  const url=r.data&&r.data.url;
+  if(!url){ toast('上传失败','error'); return; }
+  if(kind==='logo'){ SHOP.shop.logo=url; $('sc-logo-img').src=url; $('sc-logo-img').classList.remove('hidden'); }
+  else { SHOP.shop.banner=SHOP.shop.banner||[]; SHOP.shop.banner.push(url); renderBannerImgs(SHOP.shop.banner); }
+  toast('已上传');
+}
+
+/* 工具 */
+function yuan3(v){ return ((v||0)/100).toFixed(3); }
+function paperSize(w,h){ return (h>0?`${w} × ${h} mm`:`${w} mm`); }
 
 /* 设置 */
 let internalUrl='';
@@ -1755,7 +2262,8 @@ const ipCrop = {src:null, ratio:1, imgX:0, imgY:0, imgW:0, imgH:0, box:{x:0,y:0,
 // 颜色状态（替代原生 color input，统一由取色器管理）
 const ipColors = { mark:'#999999', dash:'#999999', paperbg:'#FFFFFF', photobg:'' };
 // 取色器预设色（合并背景色表，去掉"原图"空值）
-const IP_PRESETS = IP_BGCOLORS.filter(b=>b.v).map(b=>b.v);
+// 取色器预设色（合并背景色表，去掉"原图"空值；保留 name/desc 用于悬浮提示）
+const IP_PRESETS = IP_BGCOLORS.filter(b=>b.v);
 // 取色器状态
 const ipCp = { target:null, hue:0, sat:100, val:100, alpha:1, value:'#FFFFFF' };
 
@@ -1849,7 +2357,6 @@ function ipPickColor(key){
     ipCp.hue=0; ipCp.sat=0; ipCp.val=100; ipCp.alpha=0; ipCp.value='';
   }
   $('ip-cp-modal').style.display='flex';
-  $('ip-cp-hex').value=cur||'';
   ipCpRenderPresets();
   ipCpRender();
 }
@@ -1858,19 +2365,21 @@ function ipCpConfirm(){
   if(ipCp.target){
     ipColors[ipCp.target] = ipCp.value; // 空串=清空（原图/无）
     ipRefreshColorBtns();
-    ipRender();
+    if(ipCp.target==='photobg' && ipCp.value && ip.cutout){
+      ipApplyBg(ipCp.value); // 已有抠图缓存：直接换背景呈现，无需重复 AI 抠图
+    }else{
+      ipRender();
+    }
   }
   ipCpCancel();
 }
 function ipCpClear(){
   ipCp.value=''; ipCp.alpha=0;
-  $('ip-cp-hex').value='';
   ipCpRenderPresets(); ipCpRender();
 }
 function ipCpSetPreset(v){
   const {h,s,val}=ipHexToHsv(v);
   ipCp.hue=h; ipCp.sat=s; ipCp.val=val; ipCp.alpha=1; ipCp.value=v;
-  $('ip-cp-hex').value=v;
   ipCpRenderPresets(); ipCpRender();
 }
 function ipCpUpdateHex(){
@@ -1878,9 +2387,10 @@ function ipCpUpdateHex(){
 }
 function ipCpRenderPresets(){
   const wrap=$('ip-cp-presets');
-  wrap.innerHTML = IP_PRESETS.map(v=>{
+  wrap.innerHTML = IP_PRESETS.map(p=>{
+    const v=p.v;
     const on = ipCp.value && ipCp.value.toUpperCase()===v.toUpperCase();
-    return `<div class="ip-cp-preset ${on?'on':''}" style="background:${v}" onclick="ipCpSetPreset('${v}')"></div>`;
+    return `<div class="ip-cp-preset ${on?'on':''}" style="background:${v}" title="${p.name}：${p.desc}" onclick="ipCpSetPreset('${v}')"></div>`;
   }).join('');
 }
 function ipCpRender(){
@@ -1897,6 +2407,9 @@ function ipCpRender(){
   const solid = ipHsvToHex(ipCp.hue, ipCp.sat, ipCp.val);
   alpha.style.background = `linear-gradient(to right, transparent, ${solid}), repeating-conic-gradient(#e5e7eb 0 25%, #fff 0 50%) 0 0/12px 12px`;
   alphaT.style.left = (ipCp.alpha*100)+'%';
+  // 预览小窗：棋盘格背景透出透明度（有透明度时可见黑白方格）
+  const pv=$('ip-cp-preview-fill');
+  if(pv) pv.style.background = ipCp.alpha>0 ? `hsla(${ipCp.hue}, ${ipCp.sat}%, ${ipCp.val}%, ${ipCp.alpha})` : 'transparent';
 }
 // 取色器交互（SV / 色相 / 透明度条拖拽）
 function ipCpBind(){
@@ -1910,19 +2423,9 @@ function ipCpBind(){
     const up=()=>{ window.removeEventListener('mousemove', move); window.removeEventListener('mouseup', up); };
     el.addEventListener('mousedown', e=>{ e.preventDefault(); fn(e); window.addEventListener('mousemove', move); window.addEventListener('mouseup', up); });
   }
-  drag(sv, e=>{ const p=pos(e,sv); ipCp.sat=p.x*100; ipCp.val=(1-p.y)*100; ipCp.alpha=1; ipCpUpdateHex(); $('ip-cp-hex').value=ipCp.value; ipCpRender(); ipCpRenderPresets(); });
-  drag(hue, e=>{ const p=pos(e,hue); ipCp.hue=p.y*360; ipCpUpdateHex(); $('ip-cp-hex').value=ipCp.value; ipCpRender(); ipCpRenderPresets(); });
-  drag(alpha, e=>{ const p=pos(e,alpha); ipCp.alpha=p.x; ipCpUpdateHex(); $('ip-cp-hex').value=ipCp.value; ipCpRender(); ipCpRenderPresets(); });
-  // hex 输入
-  $('ip-cp-hex').addEventListener('input', e=>{
-    let v=e.target.value.trim();
-    if(v && !v.startsWith('#')) v='#'+v.replace(/[^0-9a-fA-F]/g,'');
-    if(/^#[0-9a-fA-F]{6}$/.test(v)){
-      const {h,s,val}=ipHexToHsv(v);
-      ipCp.hue=h; ipCp.sat=s; ipCp.val=val; ipCp.alpha=1; ipCp.value=v;
-      ipCpRender(); ipCpRenderPresets();
-    }
-  });
+  drag(sv, e=>{ const p=pos(e,sv); ipCp.sat=p.x*100; ipCp.val=(1-p.y)*100; ipCp.alpha=1; ipCpUpdateHex(); ipCpRender(); ipCpRenderPresets(); });
+  drag(hue, e=>{ const p=pos(e,hue); ipCp.hue=p.y*360; ipCpUpdateHex(); ipCpRender(); ipCpRenderPresets(); });
+  drag(alpha, e=>{ const p=pos(e,alpha); ipCp.alpha=p.x; ipCpUpdateHex(); ipCpRender(); ipCpRenderPresets(); });
 }
 ipCpBind();
 
@@ -2032,7 +2535,6 @@ async function ipAiBg(){
     ip.img = img; ip.rotImg = null; ip.rot = false;
     $('ip-rot-v').classList.add('on'); $('ip-rot-h').classList.remove('on');
     ipBuildRot();
-    $('ip-tip').style.display='none';
     $('ip-upload').classList.add('has-photo');
     ipRender();
     toast('背景更换成功','success');
@@ -2042,6 +2544,26 @@ async function ipAiBg(){
   }finally{
     btn.disabled=false;
     setTimeout(()=>{ prog.style.display='none'; }, 800);
+  }
+}
+// 有抠图缓存时，直接合成新背景色呈现（不重复 AI 抠图）
+async function ipApplyBg(bg){
+  if(!ip.img || !ip.cutout || !bg) return;
+  const srcImg = ip.originalImg || ip.img;
+  const srcKey = srcImg.src + '|' + srcImg.width + 'x' + srcImg.height;
+  if(ip.cutoutFor!==srcKey) return; // 缓存失效则忽略
+  try{
+    const finalBlob = await ipComposite(ip.cutout, bg);
+    const img = await ipBlobToImg(finalBlob);
+    ip.img = img; ip.rotImg = null; ip.rot = false;
+    $('ip-rot-v').classList.add('on'); $('ip-rot-h').classList.remove('on');
+    ipBuildRot();
+    $('ip-upload').classList.add('has-photo');
+    ipRender();
+    toast('背景已更新','success');
+  }catch(e){
+    console.error(e);
+    toast('背景合成失败','error');
   }
 }
 // 标尺单位自动：相纸类（5/6/7/8/10寸）用寸(inch)，A系列（A5/A4/A3）用 cm
@@ -2132,8 +2654,7 @@ function ipRender(){
   // 纸张信息标签（CSS 吸附纸张上边沿两侧）
   ipUpdatePaperTag(L);
   $('ip-zoom-label').textContent=Math.round(ip.zoomView*100)+'%';
-  const spec=ipSpec();
-  $('ip-result').textContent=`${L.cols} × ${L.rows} = ${L.cols*L.rows} 张（${spec.name} ${(spec.w*10).toFixed(0)}×${(spec.h*10).toFixed(0)}mm）`;
+  $('ip-result').innerHTML=`${L.cols} × ${L.rows} = <b class="ip-result-num">${L.cols*L.rows}</b> 张`;
   ipDrawRulers(L); ipThumb(L);
 }
 // 构建照片格子（模板）：overflow:hidden 遮罩 + 照片 object-fit:cover 自由编辑
@@ -2230,8 +2751,8 @@ function ipDrawRulers(L){
   const unit=ipAutoUnit();
   corner.textContent = unit==='cm' ? 'cm' : '寸';
 
-  // 纸张原点在标尺 canvas 内的坐标
-  const ox=ip.panX-LW, oy=ip.panY-TH;
+  // 纸张原点在标尺 canvas 内的坐标（panX/panY 已相对 paper-area，标尺 canvas 从 view 的 LW/TH 起始）
+  const ox=ip.panX, oy=ip.panY;
 
   // 标尺颜色与画布一致，刻度用灰色，数字深灰
   const tickMajor='#9aa0a6', tickMinor='#c5c9ce', numColor='#4b5563';
@@ -2270,10 +2791,10 @@ function ipDrawRulers(L){
     lctx.save(); lctx.translate(9,y); lctx.rotate(-Math.PI/2); lctx.fillText(u+'',0,0); lctx.restore();
   }
 
-  // 蓝色浮标：对齐纸张左上角（0 刻度位置）
+  // 蓝色浮标：对齐纸张左上角（0 刻度位置，相对 view 需加标尺占位偏移）
   markH.style.display='block'; markV.style.display='block';
-  markH.style.left=Math.round(ip.panX-1)+'px';
-  markV.style.top=Math.round(ip.panY-1)+'px';
+  markH.style.left=Math.round(LW+ip.panX-1)+'px';
+  markV.style.top=Math.round(TH+ip.panY-1)+'px';
 }
 function ipThumb(L){
   const c=$('ip-thumb'), ctx=c.getContext('2d');
@@ -2294,22 +2815,30 @@ function ipThumb(L){
   }
 }
 function ipZoomBy(f){
-  const view=$('ip-view');
-  const nz=Math.min(4,Math.max(0.1,ip.zoomView*f));
-  const cx=view.clientWidth/2, cy=view.clientHeight/2;
+  const area=$('ip-paper-area');
+  const nz=Math.min(4,Math.max(0.05,ip.zoomView*f));
+  const cx=area.clientWidth/2, cy=area.clientHeight/2;
   ip.panX=cx-(cx-ip.panX)*nz/ip.zoomView;
   ip.panY=cy-(cy-ip.panY)*nz/ip.zoomView;
   ip.zoomView=nz; ipRender();
 }
 function ipFit(){
-  const L=ipLayout(); const view=$('ip-view');
-  const R=26; // 标尺占位
-  ip.zoomView=Math.min((view.clientWidth-R*2)/(L.wmm*L.k),(view.clientHeight-R*2)/(L.hmm*L.k));
-  ip.zoomView*=0.85; // 额外缩小，让纸张四周留出负刻度空间
-  ip.panX=(view.clientWidth-L.wmm*L.k*ip.zoomView)/2;
-  ip.panY=(view.clientHeight-L.hmm*L.k*ip.zoomView)/2;
-  if(ip.panX<R)ip.panX=R; if(ip.panY<R)ip.panY=R;
+  const L=ipLayout(); const area=$('ip-paper-area');
+  const AW=area.clientWidth, AH=area.clientHeight;
+  const R=40; // 四周留白（负刻度空间）
+  ip.zoomView=Math.min((AW-R*2)/(L.wmm*L.k),(AH-R*2)/(L.hmm*L.k));
+  if(ip.zoomView<0.05)ip.zoomView=0.05;
+  const pw=L.wmm*L.k*ip.zoomView, ph=L.hmm*L.k*ip.zoomView;
+  ip.panX=(AW-pw)/2;   // panX/panY = 纸张左上角在 paper-area 内的坐标
+  ip.panY=(AH-ph)/2;
   ipRender();
+}
+function ipTogglePanel(){
+  const left=$('ip-left'), right=$('ip-right');
+  const hidden = left.style.display==='none' && right.style.display==='none';
+  left.style.display = hidden ? '' : 'none';
+  right.style.display = hidden ? '' : 'none';
+  ipFit(); // 面板显隐后重新居中
 }
 function ipSlider(){
   $('ip-pz-label').textContent=(+$('ip-pzoom').value/100).toFixed(2)+'x';
@@ -2329,22 +2858,20 @@ function ipPick(f){
 function ipSetImg(img){
   ip.img=img; ip.originalImg=img; ip.cutout=null; ip.cutoutFor=null; // 换图清空抠图缓存
   ipBuildRot();
-  $('ip-tip').style.display='none';
   $('ip-upload').classList.add('has-photo');
   ipRender();
 }
 function ipRemovePhoto(){
   ip.img=null; ip.rotImg=null; ip.originalImg=null; ip.cutout=null; ip.cutoutFor=null;
   $('ip-upload').classList.remove('has-photo');
-  $('ip-tip').style.display='';
   const c=$('ip-thumb'); c.getContext('2d').clearRect(0,0,c.width,c.height);
   ipRender();
 }
 /* 画布交互：拖拽平移 / 滚轮缩放 / 拖入照片 */
 (function(){
-  const view=$('ip-view');
-  view.addEventListener('mousedown',e=>{ if(e.target.closest('.ruler'))return; ip.drag=true; ip.sx=e.clientX-ip.panX; ip.sy=e.clientY-ip.panY; view.classList.add('dragging'); });
-  window.addEventListener('mousemove',e=>{ if(!ip.drag)return; ip.panX=e.clientX-ip.sx; ip.panY=e.clientY-ip.sy; ipRender(); });
+  const view=$('ip-view'), area=$('ip-paper-area');
+  view.addEventListener('mousedown',e=>{ if(e.target.closest('.ruler'))return; ip.drag=true; const r=area.getBoundingClientRect(); ip.sx=e.clientX-r.left-ip.panX; ip.sy=e.clientY-r.top-ip.panY; view.classList.add('dragging'); });
+  window.addEventListener('mousemove',e=>{ if(!ip.drag)return; const r=area.getBoundingClientRect(); ip.panX=e.clientX-r.left-ip.sx; ip.panY=e.clientY-r.top-ip.sy; ipRender(); });
   window.addEventListener('mouseup',()=>{ ip.drag=false; view.classList.remove('dragging'); });
   view.addEventListener('wheel',e=>{ e.preventDefault(); ipZoomBy(e.deltaY<0?1.1:0.9); },{passive:false});
   view.addEventListener('dragover',e=>e.preventDefault());

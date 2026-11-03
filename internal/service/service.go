@@ -151,15 +151,7 @@ func (s *Service) toPrintablePDF(filename string, data []byte) ([]byte, bool, er
 	return nil, false, convert.ErrUnsupported
 }
 
-// priceFor 计价（单位：分）＝单价 × 份数。默认 20 分/页，可在系统设置 unit_price 覆盖。
-func (s *Service) priceFor(copies int) int {
-	if copies <= 0 {
-		copies = 1
-	}
-	return s.unitPrice() * copies
-}
-
-// unitPrice 单价（分/页）。
+// unitPrice 单价（分/页），作为计价项未匹配时的默认回退。
 func (s *Service) unitPrice() int {
 	unit := 20
 	if v, err := s.store.GetSetting("unit_price"); err == nil && v != "" {

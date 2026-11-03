@@ -86,7 +86,7 @@ func (s *Service) Print(req PrintRequest) (string, error) {
 	}
 	amount := 0
 	if req.Price {
-		amount = s.priceFor(copies)
+		amount = s.priceFor(copies, paper, !(req.Grayscale || s.cfg.Printer.Grayscale), req.Duplex || s.cfg.Printer.Duplex)
 		payMethod = "cash"
 	}
 	j := &store.Job{
@@ -140,9 +140,28 @@ func (s *Service) resolveContent(req PrintRequest) ([]byte, string, error) {
 	return nil, "", fmt.Errorf("缺少打印内容（url/base64/file_id 三选一）")
 }
 
-// ListPrinters 返回可用打印机列表。
+// ListPrinters 返回可用打印机列表（字符串标识）。
 func (s *Service) ListPrinters() ([]string, error) {
 	return s.engine.ListPrinters()
+}
+
+// PrinterOption 打印机下拉选项：value 为真实标识（URI/名称），label 为可读型号名。
+type PrinterOption struct {
+	Value string `json:"value"`
+	Label string `json:"label"`
+}
+
+// ListPrinterOptions 返回带型号名的打印机下拉选项（用于前端显示型号而非 IP）。
+func (s *Service) ListPrinterOptions() ([]PrinterOption, error) {
+	names, err := s.engine.ListPrinters()
+	if err != nil {
+		return nil, err
+	}
+	out := make([]PrinterOption, 0, len(names))
+	for _, n := range names {
+		out = append(out, PrinterOption{Value: n, Label: s.displayPrinterName(n)})
+	}
+	return out, nil
 }
 
 // DiscoverPrinters 自动发现局域网 IPP 打印机。
