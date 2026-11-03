@@ -69,8 +69,8 @@ func (s *Service) Stats(days int) (*Stats, error) {
 	if ps, err := s.store.ListPrinters(); err == nil {
 		st.PrinterCount = len(ps)
 	}
-	if sh, err := s.ListShares(); err == nil {
-		st.ShareCount = len(sh)
+	if sh, err := s.ListShares(1, 1, ""); err == nil {
+		st.ShareCount = sh.Total
 	}
 
 	now := time.Now()

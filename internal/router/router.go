@@ -229,6 +229,7 @@ func New(cfg *config.Config, svc *service.Service) *gin.Engine {
 			c.JSON(http.StatusNotFound, gin.H{"error": err.Error()})
 			return
 		}
+		sh.Password = "" // 不泄露口令
 		c.JSON(http.StatusOK, gin.H{"code": 0, "data": sh})
 	})
 
@@ -243,11 +244,21 @@ func New(cfg *config.Config, svc *service.Service) *gin.Engine {
 		f, _ := file.Open()
 		defer f.Close()
 		data, _ := io.ReadAll(io.LimitReader(f, 100<<20))
-		if err := svc.AirUpload(code, password, data, file.Filename); err != nil {
-			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		opts := &service.AirUploadOpts{
+			Copies:    atoiDefault(c.PostForm("copies"), 0),
+			Landscape: c.PostForm("landscape") == "1" || c.PostForm("landscape") == "true",
+			Duplex:    c.PostForm("duplex") == "1" || c.PostForm("duplex") == "true",
+			Color:     c.PostForm("color") == "1" || c.PostForm("color") == "true",
+			PageRange: c.PostForm("page_range"),
+			PaperSize: c.PostForm("paper_size"),
+			Printer:   c.PostForm("printer"),
+		}
+		job, err := svc.AirUpload(code, password, data, file.Filename, opts)
+		if err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 			return
 		}
-		c.JSON(http.StatusOK, gin.H{"code": 0, "data": "ok"})
+		c.JSON(http.StatusOK, gin.H{"code": 0, "data": gin.H{"status": job.Status}})
 	})
 
 	r.POST("/air/pin", func(c *gin.Context) {
@@ -261,31 +272,45 @@ func New(cfg *config.Config, svc *service.Service) *gin.Engine {
 			c.JSON(http.StatusOK, gin.H{"code": 0, "data": gin.H{"valid": false}})
 			return
 		}
-		valid := sh.Password == "" || sh.Password == req.Password
+		valid := !sh.StatusPin || sh.Password == "" || sh.Password == req.Password
 		c.JSON(http.StatusOK, gin.H{"code": 0, "data": gin.H{"valid": valid}})
 	})
 
 	// 隔空分享管理（管理接口，鉴权）
 	adminGroup.GET("/api/air/list", func(c *gin.Context) {
-		shares, err := svc.ListShares()
+		page := atoiDefault(c.Query("page"), 1)
+		limit := atoiDefault(c.Query("limit"), 12)
+		keyword := c.Query("keyword")
+		pageData, err := svc.ListShares(page, limit, keyword)
 		if err != nil {
 			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 			return
 		}
-		c.JSON(http.StatusOK, gin.H{"code": 0, "data": shares})
+		c.JSON(http.StatusOK, gin.H{"code": 0, "data": pageData})
 	})
 	adminGroup.POST("/api/air/create", func(c *gin.Context) {
+		var req service.AirShare
+		if err := c.ShouldBindJSON(&req); err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "参数错误"})
+			return
+		}
+		sh, err := svc.CreateShare(&req)
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+			return
+		}
+		c.JSON(http.StatusOK, gin.H{"code": 0, "data": sh})
+	})
+	adminGroup.POST("/api/air/edit", func(c *gin.Context) {
 		var req struct {
-			Printer     string `json:"printer"`
-			Password    string `json:"password"`
-			MaxTimes    int    `json:"max_times"`
-			ExpireHours int    `json:"expire_hours"`
+			Code string          `json:"code"`
+			Data service.AirShare `json:"data"`
 		}
 		if err := c.ShouldBindJSON(&req); err != nil {
 			c.JSON(http.StatusBadRequest, gin.H{"error": "参数错误"})
 			return
 		}
-		sh, err := svc.CreateShare(req.Printer, req.Password, req.MaxTimes, req.ExpireHours)
+		sh, err := svc.EditShare(req.Code, &req.Data)
 		if err != nil {
 			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 			return
@@ -302,6 +327,43 @@ func New(cfg *config.Config, svc *service.Service) *gin.Engine {
 			return
 		}
 		c.JSON(http.StatusOK, gin.H{"code": 0})
+	})
+	adminGroup.POST("/api/air/batch-delete", func(c *gin.Context) {
+		var req struct {
+			Codes []string `json:"codes"`
+		}
+		_ = c.ShouldBindJSON(&req)
+		if err := svc.RemoveShares(req.Codes); err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+			return
+		}
+		c.JSON(http.StatusOK, gin.H{"code": 0})
+	})
+	adminGroup.POST("/api/air/status", func(c *gin.Context) {
+		var req struct {
+			Code    string `json:"code"`
+			Enabled bool   `json:"enabled"`
+		}
+		_ = c.ShouldBindJSON(&req)
+		if err := svc.StatusShare(req.Code, req.Enabled); err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+			return
+		}
+		c.JSON(http.StatusOK, gin.H{"code": 0})
+	})
+	adminGroup.POST("/api/air/trend", func(c *gin.Context) {
+		var req struct {
+			Code  string `json:"code"`
+			Start string `json:"start"`
+			End   string `json:"end"`
+		}
+		_ = c.ShouldBindJSON(&req)
+		trend, err := svc.TrendShare(req.Code, req.Start, req.End)
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+			return
+		}
+		c.JSON(http.StatusOK, gin.H{"code": 0, "data": trend})
 	})
 
 	// 设备信息（我的账户，管理接口，鉴权）
@@ -624,6 +686,15 @@ func New(cfg *config.Config, svc *service.Service) *gin.Engine {
 	})
 
 	return r
+}
+
+// atoiDefault 解析整数字符串，失败时返回默认值。
+func atoiDefault(s string, def int) int {
+	n, err := strconv.Atoi(s)
+	if err != nil {
+		return def
+	}
+	return n
 }
 
 // mustAsset 读取内嵌前端页面。

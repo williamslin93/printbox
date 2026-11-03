@@ -20,16 +20,32 @@ input[type=text]{width:100%;padding:12px;border:1px solid var(--border);border-r
 .fspec{font-size:13px;color:var(--muted);margin-top:8px;text-align:center}
 .bigbtn{display:block;width:100%;padding:15px;border:none;border-radius:12px;background:var(--pri);color:#fff;font-size:17px;font-weight:600;cursor:pointer;margin-top:16px}
 .bigbtn:active{background:var(--pri2)}
+.bigbtn:disabled{background:#cbd5e1;cursor:not-allowed}
 .hidden{display:none}
 .okmsg{text-align:center;color:var(--ok);font-weight:600;font-size:16px;margin:8px 0}
 .err{color:var(--danger);font-size:14px;text-align:center;margin-top:8px}
+.hint{font-size:12px;color:var(--muted);margin-top:8px;text-align:center}
 footer{text-align:center;color:var(--muted);font-size:12px;margin-top:20px}
+/* 参数选择 */
+.opt-row{display:flex;align-items:center;gap:8px;margin:10px 0}
+.opt-row .opt-label{width:70px;font-size:13px;color:var(--text);flex-shrink:0}
+.seg{display:flex;border:1px solid var(--pri);border-radius:8px;overflow:hidden;flex:1}
+.seg button{border:none;border-radius:0;padding:8px 12px;font-size:13px;background:#fff;color:var(--pri);flex:1;cursor:pointer}
+.seg button.on{background:var(--pri);color:#fff}
+select,input[type=number]{padding:8px 10px;border:1px solid var(--border);border-radius:8px;font-size:14px;flex:1;min-width:0}
+.switch{position:relative;display:inline-block;width:44px;height:24px;flex-shrink:0;cursor:pointer}
+.switch input{opacity:0;width:0;height:0;position:absolute}
+.switch i{position:absolute;inset:0;background:#cbd5e1;border-radius:24px;transition:.2s;cursor:pointer}
+.switch i:before{content:'';position:absolute;width:20px;height:20px;left:2px;top:2px;background:#fff;border-radius:50%;transition:.2s}
+.switch input:checked+i{background:var(--pri)}
+.switch input:checked+i:before{transform:translateX(20px)}
+.audit-msg{text-align:center;color:var(--warn,#d97706);font-weight:600;font-size:16px;margin:8px 0}
 </style>
 </head>
 <body>
 <header>
   <div class="logo">📶 隔空打印</div>
-  <div class="sub">选择文件，直接发送到打印机</div>
+  <div class="sub" id="air-title">选择文件，直接发送到打印机</div>
 </header>
 
 <!-- 口令 -->
@@ -45,16 +61,57 @@ footer{text-align:center;color:var(--muted);font-size:12px;margin-top:20px}
   <h2>选择文件</h2>
   <label class="filepick">
     📄 点这里选择文件
-    <input type="file" id="file" accept=".pdf,.png,.jpg,.jpeg,.gif" onchange="document.getElementById('fspec').textContent='已选择：'+this.files[0]?.name">
+    <input type="file" id="file" onchange="onPickFile(this)">
   </label>
-  <div class="fspec" id="fspec">支持 PDF / 图片</div>
+  <div class="fspec" id="fspec">支持格式加载中…</div>
+
+  <!-- 打印机 & 纸张选择（多打印机时显示） -->
+  <div id="optPrinter" class="hidden">
+    <label>打印机</label>
+    <select id="printerSel" onchange="onPrinterChange()"></select>
+    <label>纸张</label>
+    <select id="paperSel"></select>
+  </div>
+
+  <!-- 份数 -->
+  <div class="opt-row hidden" id="optCopies">
+    <span class="opt-label">份数</span>
+    <input type="number" id="copies" min="1" value="1">
+  </div>
+
+  <!-- 横竖 -->
+  <div class="opt-row hidden" id="optLayout">
+    <span class="opt-label">方向</span>
+    <div class="seg"><button id="land-v" class="on" onclick="setLandscape(false)">纵向</button><button id="land-h" onclick="setLandscape(true)">横向</button></div>
+  </div>
+
+  <!-- 双面 -->
+  <div class="opt-row hidden" id="optDuplex">
+    <span class="opt-label">双面</span>
+    <label class="switch"><input type="checkbox" id="duplex"><i></i></label>
+    <span style="font-size:13px;color:var(--muted)">双面打印</span>
+  </div>
+
+  <!-- 页码范围 -->
+  <div class="opt-row hidden" id="optPageRange">
+    <span class="opt-label">页码范围</span>
+    <input type="text" id="pageRange" placeholder="如 1-3,5">
+  </div>
+
+  <!-- 彩色 -->
+  <div class="opt-row hidden" id="optColor">
+    <span class="opt-label">彩色</span>
+    <label class="switch"><input type="checkbox" id="color"><i></i></label>
+    <span style="font-size:13px;color:var(--muted)">彩色打印</span>
+  </div>
+
   <button class="bigbtn" id="goBtn" onclick="airUpload()">立即打印</button>
   <div class="err" id="errUp"></div>
 </div>
 
 <!-- 完成 -->
 <div class="card hidden" id="stepDone">
-  <div class="okmsg">✅ 已发送到打印机，请稍候出纸</div>
+  <div class="okmsg" id="doneMsg">✅ 已发送到打印机，请稍候出纸</div>
   <button class="bigbtn" onclick="location.reload()">再打一份</button>
 </div>
 
@@ -62,15 +119,20 @@ footer{text-align:center;color:var(--muted);font-size:12px;margin-top:20px}
 
 <script>
 const code = location.pathname.split('/').pop();
-let needPin = false;
+let share = null;      // 分享信息
+let landscape = false;
+let formats = [];
 
 async function init(){
   try {
     const r = await (await fetch('/air/index', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({code})})).json();
     if (r.code !== 0) { document.getElementById('errPin').textContent = r.error || '分享不存在'; return; }
-    // 无口令直接显示上传
-    const sh = r.data;
-    if (!sh.password) { showUpload(); } else { needPin = true; }
+    share = r.data;
+    if (share.name) document.getElementById('air-title').textContent = share.name;
+    formats = share.formats || [];
+
+    if (share.status_pin) { /* 需口令，停留在口令页 */ }
+    else { showUpload(); }
   } catch(e) { document.getElementById('errPin').textContent = '加载失败'; }
 }
 
@@ -84,27 +146,142 @@ async function checkPin(){
 function showUpload(){
   document.getElementById('stepPin').classList.add('hidden');
   document.getElementById('stepUp').classList.remove('hidden');
+  buildFormatHint();
+  buildPrinterOptions();
+  buildParamOptions();
+}
+
+function buildFormatHint(){
+  const el = document.getElementById('fspec');
+  if (formats.length) {
+    el.textContent = '支持格式：' + formats.map(f=>'.'+f).join('、');
+    document.getElementById('file').accept = formats.map(f=>'.'+f).join(',');
+  } else {
+    el.textContent = '支持 PDF / 图片 / 文档';
+  }
+}
+
+function buildPrinterOptions(){
+  const list = share.printer_list || [];
+  if (!list.length) return;
+  const box = document.getElementById('optPrinter');
+  const sel = document.getElementById('printerSel');
+  sel.innerHTML = list.map((p,i)=>`<option value="${i}">${escHtml(p.name)}</option>`).join('');
+  if (list.length > 1) box.classList.remove('hidden');
+  else if (list[0].paper_size && list[0].paper_size.length > 0) {
+    // 单台打印机但有可选纸张
+    box.classList.remove('hidden');
+    sel.style.display = 'none';
+    document.querySelector('#optPrinter label:first-child').style.display = 'none';
+  }
+  onPrinterChange();
+}
+
+function onPrinterChange(){
+  const list = share.printer_list || [];
+  const sel = document.getElementById('printerSel');
+  const idx = +sel.value || 0;
+  const p = list[idx];
+  const paperSel = document.getElementById('paperSel');
+  const papers = p?.paper_size || [];
+  if (papers.length) {
+    paperSel.innerHTML = papers.map(s=>`<option value="${escHtml(s)}">${escHtml(s)}</option>`).join('');
+    paperSel.style.display = '';
+  } else {
+    paperSel.innerHTML = '';
+    paperSel.style.display = 'none';
+  }
+}
+
+function buildParamOptions(){
+  // 份数
+  if (share.status_copies) {
+    document.getElementById('optCopies').classList.remove('hidden');
+    document.getElementById('copies').value = share.copies || 1;
+  }
+  // 横竖
+  if (share.status_layout) {
+    document.getElementById('optLayout').classList.remove('hidden');
+    setLandscape(!!share.landscape);
+  }
+  // 双面
+  if (share.status_duplex) {
+    document.getElementById('optDuplex').classList.remove('hidden');
+    document.getElementById('duplex').checked = !!share.duplex;
+  }
+  // 页码范围
+  if (share.status_page_range) {
+    document.getElementById('optPageRange').classList.remove('hidden');
+  }
+  // 彩色
+  if (share.status_color) {
+    document.getElementById('optColor').classList.remove('hidden');
+    document.getElementById('color').checked = !!share.color;
+  }
+}
+
+function setLandscape(v){
+  landscape = v;
+  document.getElementById('land-v').classList.toggle('on', !v);
+  document.getElementById('land-h').classList.toggle('on', v);
+}
+
+function onPickFile(input){
+  const f = input.files[0];
+  if (f) document.getElementById('fspec').textContent = '已选择：' + f.name;
 }
 
 async function airUpload(){
   const f = document.getElementById('file').files[0];
   if (!f) { document.getElementById('errUp').textContent = '请先选择文件'; return; }
+  // 前端格式校验
+  const ext = (f.name.split('.').pop()||'').toLowerCase();
+  if (formats.length && ext && !formats.includes(ext)) {
+    document.getElementById('errUp').textContent = '不支持的文件格式：.'+ext;
+    return;
+  }
   const btn = document.getElementById('goBtn');
   btn.disabled = true; btn.textContent = '发送中...';
   const fd = new FormData();
   fd.append('file', f);
   fd.append('code', code);
   fd.append('password', document.getElementById('pin').value || '');
+  // 参数
+  if (share.status_copies) fd.append('copies', document.getElementById('copies').value || '1');
+  if (share.status_layout) fd.append('landscape', landscape ? '1' : '0');
+  if (share.status_duplex) fd.append('duplex', document.getElementById('duplex').checked ? '1' : '0');
+  if (share.status_page_range) fd.append('page_range', document.getElementById('pageRange').value.trim());
+  if (share.status_color) fd.append('color', document.getElementById('color').checked ? '1' : '0');
+  // 打印机/纸张
+  const list = share.printer_list || [];
+  if (list.length) {
+    const idx = +document.getElementById('printerSel').value || 0;
+    fd.append('printer', list[idx].name);
+    const paper = document.getElementById('paperSel').value;
+    if (paper) fd.append('paper_size', paper);
+  }
+
   try {
     const r = await (await fetch('/air/upload', {method:'POST', body:fd})).json();
     if (r.code !== 0) throw new Error(r.error || '发送失败');
     document.getElementById('stepUp').classList.add('hidden');
     document.getElementById('stepDone').classList.remove('hidden');
+    const status = r.data?.status;
+    const msg = document.getElementById('doneMsg');
+    if (status === 'pending') {
+      msg.textContent = '⏳ 已上传，等待管理员审核后打印';
+      msg.className = 'audit-msg';
+    } else {
+      msg.textContent = '✅ 已发送到打印机，请稍候出纸';
+      msg.className = 'okmsg';
+    }
   } catch(e) {
     document.getElementById('errUp').textContent = e.message;
   }
   btn.disabled = false; btn.textContent = '立即打印';
 }
+
+function escHtml(s){ return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 
 init();
 </script>
