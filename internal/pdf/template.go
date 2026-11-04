@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"regexp"
 	"strings"
+
+	"github.com/skip2/go-qrcode"
 )
 
 // ---- 模板打印：表单式模板 → PDF ----
@@ -44,11 +46,13 @@ type TplField struct {
 	Key     string  `json:"key"`
 	Label   string  `json:"label"`
 	Default string  `json:"default"`
-	X       float64 `json:"x"`     // mm
-	Y       float64 `json:"y"`     // mm（基线，左下原点）
-	Width   float64 `json:"width"` // mm，对齐区域宽度
-	Size    float64 `json:"size"`  // pt
-	Align   string  `json:"align"` // left/center/right
+	X       float64 `json:"x"`               // mm
+	Y       float64 `json:"y"`               // mm（基线，左下原点）
+	Width   float64 `json:"width"`           // mm，对齐区域宽度
+	Height  float64 `json:"height,omitempty"` // mm，图形/二维码高度
+	Size    float64 `json:"size"`            // pt
+	Align   string  `json:"align"`           // left/center/right
+	Kind    string  `json:"kind,omitempty"`  // text/rect/ellipse/line/image/barcode/qrcode/pagenum
 }
 
 // TplTable 表格区域（Y 为表格顶边，向下生长）。
@@ -66,14 +70,23 @@ type TplPage struct {
 	Height float64 `json:"height"`
 }
 
+// TemplatePage 单页定义（字段 + 可选表格）。
+type TemplatePage struct {
+	Page   TplPage    `json:"page"`
+	Fields []TplField `json:"fields"`
+	Table  *TplTable  `json:"table,omitempty"`
+}
+
 // Template 模板定义。
+// 兼容旧版单页扁平结构（page/fields/table），同时支持多页（pages）。
 type Template struct {
-	ID        string     `json:"id"`
-	Name      string     `json:"name"`
-	Page      TplPage    `json:"page"`
-	Fields    []TplField `json:"fields"`
-	Table     *TplTable  `json:"table,omitempty"`
-	UpdatedAt int64      `json:"updated_at,omitempty"` // 毫秒时间戳，由 service 层维护
+	ID        string         `json:"id"`
+	Name      string         `json:"name"`
+	Page      TplPage        `json:"page,omitempty"`   // 兼容旧：首页尺寸
+	Fields    []TplField     `json:"fields,omitempty"` // 兼容旧：首页字段
+	Table     *TplTable      `json:"table,omitempty"`  // 兼容旧：首页表格
+	Pages     []TemplatePage `json:"pages,omitempty"`  // 多页
+	UpdatedAt int64          `json:"updated_at,omitempty"` // 毫秒时间戳，由 service 层维护
 }
 
 // PaperSizeMM 常见纸张尺寸（mm）。
@@ -150,14 +163,30 @@ func renderFieldValue(f TplField, data map[string]any) string {
 	return RenderText(f.Default, data)
 }
 
-// NormalizeTemplate 补齐缺省值（页面尺寸为 0 时按 A4）。
+// NormalizeTemplate 补齐缺省值，并把旧版单页结构迁移为多页 pages。
 func NormalizeTemplate(t *Template) *Template {
 	if t == nil {
 		return DefaultTemplate("A4")
 	}
-	if t.Page.Width <= 0 || t.Page.Height <= 0 {
+	// 旧版单页扁平结构 → 多页
+	if len(t.Pages) == 0 {
+		if t.Page.Width > 0 && t.Page.Height > 0 {
+			t.Pages = []TemplatePage{{Page: t.Page, Fields: t.Fields, Table: t.Table}}
+		}
+	}
+	if len(t.Pages) == 0 {
 		w, h := PaperSizeMM("A4")
-		t.Page.Width, t.Page.Height = w, h
+		t.Pages = []TemplatePage{{Page: TplPage{Width: w, Height: h}}}
+	}
+	for i := range t.Pages {
+		p := &t.Pages[i]
+		if p.Page.Width <= 0 || p.Page.Height <= 0 {
+			w, h := PaperSizeMM("A4")
+			p.Page.Width, p.Page.Height = w, h
+		}
+		if p.Fields == nil {
+			p.Fields = []TplField{}
+		}
 	}
 	if t.Name == "" {
 		t.Name = "未命名模板"
@@ -165,24 +194,38 @@ func NormalizeTemplate(t *Template) *Template {
 	return t
 }
 
-// BuildTemplatePDF 按模板与数据生成 PDF，返回 PDF 字节与「是否已栅格化」。
+// BuildTemplatePDF 按模板与数据生成多页 PDF，返回 PDF 字节与「是否已栅格化」。
 func BuildTemplatePDF(tpl *Template, data map[string]any, dpi float64) ([]byte, bool, error) {
 	tpl = NormalizeTemplate(tpl)
 	if dpi <= 0 {
 		dpi = 200
 	}
-	c := NewCanvas(tpl.Page.Width, tpl.Page.Height, dpi)
-	c.renderTemplate(tpl, data)
-	return BuildMaskPDF(c.Width(), c.Height(), c.Bits(), dpi), c.HasFont(), nil
+	pages := make([]MaskPage, 0, len(tpl.Pages))
+	hasFont := false
+	for i := range tpl.Pages {
+		pg := &tpl.Pages[i]
+		c := NewCanvas(pg.Page.Width, pg.Page.Height, dpi)
+		c.renderTemplatePage(pg, data, i+1, len(tpl.Pages))
+		if c.HasFont() {
+			hasFont = true
+		}
+		pages = append(pages, MaskPage{W: c.Width(), H: c.Height(), Bits: c.Bits()})
+	}
+	return BuildMaskPDFPages(pages, dpi), hasFont, nil
 }
 
-// BuildTemplatePreviewJPEG 生成模板预览图（PNG→JPEG，供后台画布预览/打印核对）。
-func BuildTemplatePreviewJPEG(tpl *Template, data map[string]any, maxWidth int) ([]byte, error) {
+// BuildTemplatePreviewJPEG 生成模板某页预览图（JPEG，供后台画布预览/打印核对）。
+// page 为 0 起页码，越界时回退到 0。
+func BuildTemplatePreviewJPEG(tpl *Template, data map[string]any, maxWidth, page int) ([]byte, error) {
 	tpl = NormalizeTemplate(tpl)
+	if page < 0 || page >= len(tpl.Pages) {
+		page = 0
+	}
+	pg := &tpl.Pages[page]
 	// 预览按 96dpi 出图，宽度过大时相应降 dpi
 	dpi := 96.0
 	if maxWidth > 0 {
-		px := tpl.Page.Width / 25.4 * dpi
+		px := pg.Page.Width / 25.4 * dpi
 		if px > float64(maxWidth) {
 			dpi = dpi * float64(maxWidth) / px
 		}
@@ -190,59 +233,121 @@ func BuildTemplatePreviewJPEG(tpl *Template, data map[string]any, maxWidth int) 
 	if dpi < 40 {
 		dpi = 40
 	}
-	c := NewCanvas(tpl.Page.Width, tpl.Page.Height, dpi)
-	c.renderTemplate(tpl, data)
+	c := NewCanvas(pg.Page.Width, pg.Page.Height, dpi)
+	c.renderTemplatePage(pg, data, page+1, len(tpl.Pages))
 	return BuildMaskJPEG(c.Width(), c.Height(), c.Bits())
-
 }
 
-// renderTemplate 在栅格画布上绘制模板内容（pt 坐标，左上原点）。
-func (c *Canvas) renderTemplate(tpl *Template, data map[string]any) {
-	hPt := MMToPt(tpl.Page.Height)
-	wPt := MMToPt(tpl.Page.Width)
+// renderTemplatePage 在栅格画布上绘制单页内容（pt 坐标，左上原点）。
+func (c *Canvas) renderTemplatePage(pg *TemplatePage, data map[string]any, pageNo, pageTotal int) {
+	hPt := MMToPt(pg.Page.Height)
+	wPt := MMToPt(pg.Page.Width)
 	c.StrokeRect(MMToPt(8), MMToPt(8), wPt-MMToPt(16), hPt-MMToPt(16), 0.6)
 
-	for _, f := range tpl.Fields {
-		size := f.Size
-		if size <= 0 {
-			size = templateFontSize
-		}
-		text := renderFieldValue(f, data)
-		if text == "" {
-			continue
-		}
-		w := f.Width
-		if w <= 0 {
-			w = 80
-		}
-		text = clampText(text, w, size)
-		// 左下原点(基线) → 画布左上原点(文字顶边)
-		x := f.X
-		y := tpl.Page.Height - f.Y - size*25.4/72
-		switch strings.ToLower(f.Align) {
-		case "center":
-			c.DrawText(text, MMToPt(x+w/2), MMToPt(y), size, "center")
-		case "right":
-			c.DrawText(text, MMToPt(x+w), MMToPt(y), size, "right")
-		default:
-			c.DrawText(text, MMToPt(x), MMToPt(y), size, "left")
-		}
+	for _, f := range pg.Fields {
+		c.renderField(&f, pg, data, pageNo, pageTotal)
 	}
 
-	if tpl.Table != nil && len(tpl.Table.Columns) > 0 {
-		c.renderTable(tpl, data)
+	if pg.Table != nil && len(pg.Table.Columns) > 0 {
+		c.renderTable(pg, data)
 	}
+}
+
+// renderField 按字段类型绘制。
+func (c *Canvas) renderField(f *TplField, pg *TemplatePage, data map[string]any, pageNo, pageTotal int) {
+	kind := strings.ToLower(f.Kind)
+	if kind == "" {
+		kind = "text"
+	}
+	// 左下原点(基线) → 画布左上原点(顶边)
+	x := f.X
+	y := pg.Page.Height - f.Y
+	h := f.Height
+	if h <= 0 {
+		h = f.Size * 25.4 / 72 * 1.5
+	}
+
+	switch kind {
+	case "rect":
+		if h <= 0 {
+			h = 10
+		}
+		c.StrokeRect(MMToPt(x), MMToPt(y-h), MMToPt(f.Width), MMToPt(h), 0.8)
+		return
+	case "ellipse":
+		c.StrokeEllipse(MMToPt(x), MMToPt(y-h), MMToPt(f.Width), MMToPt(h), 0.8)
+		return
+	case "line":
+		if h <= 0 {
+			h = 0
+		}
+		c.DrawLine(MMToPt(x), MMToPt(y), MMToPt(x+f.Width), MMToPt(y), 0.8)
+		return
+	case "qrcode":
+		content := renderFieldValue(*f, data)
+		if content == "" {
+			content = "https://printbox.local"
+		}
+		if qr, err := qrcode.New(content, qrcode.Medium); err == nil {
+			c.DrawImageMask(qr.Image(256), MMToPt(x), MMToPt(y-h), MMToPt(f.Width), MMToPt(h))
+		}
+		return
+	case "pagenum":
+		text := renderPageNum(f, pageNo, pageTotal)
+		c.drawFieldText(f, pg, text)
+		return
+	default: // text / image / barcode 等统一按文本渲染（image/barcode 有值时画文字占位）
+		text := renderFieldValue(*f, data)
+		if text == "" {
+			return
+		}
+		c.drawFieldText(f, pg, text)
+	}
+}
+
+// drawFieldText 按字段对齐方式绘制文本。
+func (c *Canvas) drawFieldText(f *TplField, pg *TemplatePage, text string) {
+	size := f.Size
+	if size <= 0 {
+		size = templateFontSize
+	}
+	w := f.Width
+	if w <= 0 {
+		w = 80
+	}
+	text = clampText(text, w, size)
+	x := f.X
+	y := pg.Page.Height - f.Y - size*25.4/72
+	switch strings.ToLower(f.Align) {
+	case "center":
+		c.DrawText(text, MMToPt(x+w/2), MMToPt(y), size, "center")
+	case "right":
+		c.DrawText(text, MMToPt(x+w), MMToPt(y), size, "right")
+	default:
+		c.DrawText(text, MMToPt(x), MMToPt(y), size, "left")
+	}
+}
+
+// renderPageNum 页码字段：default 支持 {page} / {total} 占位符。
+func renderPageNum(f *TplField, pageNo, pageTotal int) string {
+	format := f.Default
+	if strings.TrimSpace(format) == "" {
+		format = "第 {page} 页 / 共 {total} 页"
+	}
+	format = strings.ReplaceAll(format, "{page}", fmt.Sprint(pageNo))
+	format = strings.ReplaceAll(format, "{total}", fmt.Sprint(pageTotal))
+	return format
 }
 
 // renderTable 在画布上绘制表格（表头 + 数据行，超出页面下边距则停止）。
 //
 // 坐标约定：模板坐标原点在页面左下角，t.Y 表示「表格顶边距页面底部的高度」；
 // 画布为左上原点，故表格顶边的画布 Y = 页高 - t.Y，行从该位置向下生长。
-func (c *Canvas) renderTable(tpl *Template, data map[string]any) {
-	t := tpl.Table
+func (c *Canvas) renderTable(pg *TemplatePage, data map[string]any) {
+	t := pg.Table
 	total := t.Width
 	if total <= 0 {
-		total = tpl.Page.Width - 40
+		total = pg.Page.Width - 40
 	}
 	widths := columnWidths(t.Columns, total)
 	rowH := t.RowHeight
@@ -252,11 +357,11 @@ func (c *Canvas) renderTable(tpl *Template, data map[string]any) {
 	rows := extractRows(data, t.Columns)
 
 	// 表头顶边（画布左上原点坐标）
-	topMM := tpl.Page.Height - t.Y
+	topMM := pg.Page.Height - t.Y
 	if topMM < 0 {
 		topMM = 0
 	}
-	limitMM := tpl.Page.Height - 8 // 页面下边距：再往下就不画了
+	limitMM := pg.Page.Height - 8 // 页面下边距：再往下就不画了
 
 	// 表头在上，数据行依次向下（画布为左上原点，行向下生长）
 	drawRow(c, t.X, topMM, rowH, widths, t.Columns, nil, true, 10)

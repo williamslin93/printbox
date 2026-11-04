@@ -213,6 +213,155 @@ func (c *Canvas) FillRect(x, y, w, h float64) {
 	c.fillPx(int(x*c.scale), int(y*c.scale), int(w*c.scale+0.999), int(h*c.scale+0.999))
 }
 
+// DrawLine 画直线（pt），从 (x1,y1) 到 (x2,y2)。
+func (c *Canvas) DrawLine(x1, y1, x2, y2, linePt float64) {
+	if linePt <= 0 {
+		linePt = 0.5
+	}
+	lw := int(linePt*c.scale + 0.999)
+	if lw < 1 {
+		lw = 1
+	}
+	px1, py1 := int(x1*c.scale), int(y1*c.scale)
+	px2, py2 := int(x2*c.scale), int(y2*c.scale)
+	dx := abs(px2 - px1)
+	dy := -abs(py2 - py1)
+	sx, sy := 1, 1
+	if px1 > px2 {
+		sx = -1
+	}
+	if py1 > py2 {
+		sy = -1
+	}
+	err := dx + dy
+	for {
+		c.fillPx(px1-lw/2, py1-lw/2, lw, lw)
+		if px1 == px2 && py1 == py2 {
+			break
+		}
+		e2 := 2 * err
+		if e2 >= dy {
+			err += dy
+			px1 += sx
+		}
+		if e2 <= dx {
+			err += dx
+			py1 += sy
+		}
+	}
+}
+
+// StrokeEllipse 画椭圆轮廓（pt）。
+func (c *Canvas) StrokeEllipse(x, y, w, h, linePt float64) {
+	if linePt <= 0 {
+		linePt = 0.5
+	}
+	lw := int(linePt*c.scale + 0.999)
+	if lw < 1 {
+		lw = 1
+	}
+	cx := (x + w/2) * c.scale
+	cy := (y + h/2) * c.scale
+	rx := w / 2 * c.scale
+	ry := h / 2 * c.scale
+	if rx <= 0 || ry <= 0 {
+		return
+	}
+	// 中点椭圆算法，双线近似描边（内外各半宽）
+	for _, rxm := range []float64{rx - float64(lw)/2, rx + float64(lw)/2} {
+		for _, rym := range []float64{ry - float64(lw)/2, ry + float64(lw)/2} {
+			if rxm <= 0 || rym <= 0 {
+				continue
+			}
+			plotEllipse(c, int(cx), int(cy), int(rxm), int(rym))
+		}
+	}
+}
+
+// plotEllipse 中点椭圆（1px 宽轮廓）。
+func plotEllipse(c *Canvas, cx, cy, rx, ry int) {
+	if rx <= 0 || ry <= 0 {
+		return
+	}
+	x, y := 0, ry
+	rx2, ry2 := rx*rx, ry*ry
+	twoRx2, twoRy2 := 2*rx2, 2*ry2
+	p := float64(ry2) - float64(rx2)*float64(ry) + float64(rx2)/4
+	for twoRy2*x <= twoRx2*y {
+		c.SetPixel(cx+x, cy+y)
+		c.SetPixel(cx-x, cy+y)
+		c.SetPixel(cx+x, cy-y)
+		c.SetPixel(cx-x, cy-y)
+		x++
+		if p < 0 {
+			p += float64(twoRy2)*float64(x) + float64(ry2)
+		} else {
+			y--
+			p += float64(twoRy2)*float64(x) - float64(twoRx2)*float64(y) + float64(ry2)
+		}
+	}
+	x, y = rx, 0
+	p = float64(rx2) - float64(ry2)*float64(rx) + float64(ry2)/4
+	for twoRx2*y <= twoRy2*x {
+		c.SetPixel(cx+x, cy+y)
+		c.SetPixel(cx-x, cy+y)
+		c.SetPixel(cx+x, cy-y)
+		c.SetPixel(cx-x, cy-y)
+		y++
+		if p < 0 {
+			p += float64(twoRx2)*float64(y) + float64(rx2)
+		} else {
+			x--
+			p += float64(twoRx2)*float64(y) - float64(twoRy2)*float64(x) + float64(rx2)
+		}
+	}
+}
+
+// DrawImageMask 把灰度图（黑=0）阈值化写入画布，原点为左上角（pt）。
+func (c *Canvas) DrawImageMask(img image.Image, xPt, yPt, wPt, hPt float64) {
+	if img == nil {
+		return
+	}
+	b := img.Bounds()
+	bw, bh := b.Dx(), b.Dy()
+	if bw <= 0 || bh <= 0 {
+		return
+	}
+	x0 := int(xPt * c.scale)
+	y0 := int(yPt * c.scale)
+	x1 := int((xPt + wPt) * c.scale)
+	y1 := int((yPt + hPt) * c.scale)
+	for py := y0; py < y1; py++ {
+		if py < 0 || py >= c.h {
+			continue
+		}
+		sy := b.Min.Y + (py-y0)*bh/(y1-y0)
+		if sy < 0 || sy >= b.Max.Y {
+			continue
+		}
+		for px := x0; px < x1; px++ {
+			if px < 0 || px >= c.w {
+				continue
+			}
+			sx := b.Min.X + (px-x0)*bw/(x1-x0)
+			if sx < 0 || sx >= b.Max.X {
+				continue
+			}
+			r, _, _, _ := img.At(sx, sy).RGBA()
+			if uint8(r>>8) < 128 {
+				c.SetPixel(px, py)
+			}
+		}
+	}
+}
+
+func abs(v int) int {
+	if v < 0 {
+		return -v
+	}
+	return v
+}
+
 // StrokeRect 矩形线条（pt）。
 func (c *Canvas) StrokeRect(x, y, w, h, linePt float64) {
 	if linePt <= 0 {

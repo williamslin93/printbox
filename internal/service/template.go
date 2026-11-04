@@ -132,9 +132,9 @@ func (s *Service) RenderTemplatePDF(t *pdf.Template, data map[string]any, dpi fl
 	return pdf.BuildTemplatePDF(pdf.NormalizeTemplate(t), data, dpi)
 }
 
-// TemplatePreview 生成模板预览图（JPEG），供后台画布展示。
-func (s *Service) TemplatePreview(t *pdf.Template, data map[string]any, maxWidth int) ([]byte, error) {
-	return pdf.BuildTemplatePreviewJPEG(pdf.NormalizeTemplate(t), data, maxWidth)
+// TemplatePreview 生成模板某页预览图（JPEG），供后台画布展示。
+func (s *Service) TemplatePreview(t *pdf.Template, data map[string]any, maxWidth, page int) ([]byte, error) {
+	return pdf.BuildTemplatePreviewJPEG(pdf.NormalizeTemplate(t), data, maxWidth, page)
 }
 
 // TemplatePrint 执行模板打印。
@@ -177,7 +177,7 @@ func (s *Service) TemplatePrint(req TemplatePrintRequest) (*TemplatePrintResult,
 	}
 
 	jobID := uuid.NewString()
-	res := &TemplatePrintResult{JobID: jobID, Filename: filename, Pages: 1, Raster: raster}
+	res := &TemplatePrintResult{JobID: jobID, Filename: filename, Pages: len(pdf.NormalizeTemplate(tpl).Pages), Raster: raster}
 	if req.SaveFile {
 		return res, nil
 	}

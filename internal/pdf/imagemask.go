@@ -7,6 +7,7 @@ import (
 	"image"
 	"image/color"
 	"image/jpeg"
+	"strings"
 )
 
 // ---- 1 位深 ImageMask PDF 构造 ----
@@ -16,15 +17,35 @@ import (
 //   - 不依赖任何字体资源，任何阅读器/打印机都能正确输出；
 //   - 用 Flate 压缩（标准库 compress/zlib，无外部依赖）。
 
+// MaskPage 单页单色位图。
+type MaskPage struct {
+	W    int    `json:"-"`
+	H    int    `json:"-"`
+	Bits []byte `json:"-"`
+}
+
 // BuildMaskPDF 用单色位图（1=黑，行按字节对齐，高位在左）构造单页 PDF。
 func BuildMaskPDF(wPx, hPx int, bits []byte, dpi float64) []byte {
+	return BuildMaskPDFPages([]MaskPage{{W: wPx, H: hPx, Bits: bits}}, dpi)
+}
+
+// BuildMaskPDFPages 用多页单色位图构造多页 PDF。
+func BuildMaskPDFPages(pages []MaskPage, dpi float64) []byte {
 	if dpi <= 0 {
 		dpi = 200
 	}
-	wPt := float64(wPx) * 72 / dpi
-	hPt := float64(hPx) * 72 / dpi
-	rowBytes := (wPx + 7) / 8
-	compressed := deflate(bits)
+	if len(pages) == 0 {
+		return BuildMaskPDF(1, 1, []byte{0}, dpi)
+	}
+
+	type imgObj struct {
+		idx        int // 对象号
+		compressed []byte
+	}
+	imgs := make([]imgObj, len(pages))
+	for i, p := range pages {
+		imgs[i] = imgObj{compressed: deflate(p.Bits)}
+	}
 
 	var b bytes.Buffer
 	var offsets []int
@@ -32,19 +53,43 @@ func BuildMaskPDF(wPx, hPx int, bits []byte, dpi float64) []byte {
 	write := func(format string, args ...any) { fmt.Fprintf(&b, format, args...) }
 
 	write("%%PDF-1.4\n%%\xe2\xe3\xcf\xd3\n")
+
+	// 对象 1: Catalog
 	obj()
 	write("1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n")
+
+	// 对象 2: Pages 树
+	kids := make([]string, len(pages))
+	pageObjNum := 3
+	for i := range pages {
+		kids[i] = fmt.Sprintf("%d 0 R", pageObjNum)
+		pageObjNum += 3 // 每页：Page + Image + Contents 三个对象
+	}
 	obj()
-	write("2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n")
-	obj()
-	write("3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 %.2f %.2f] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>\nendobj\n", wPt, hPt)
-	obj()
-	write("4 0 obj\n<< /Type /XObject /Subtype /Image /Width %d /Height %d /ImageMask true /BitsPerComponent 1 /Decode [1 0] /Filter /FlateDecode /Length %d >>\nstream\n", wPx, hPx, len(compressed))
-	b.Write(compressed)
-	write("\nendstream\nendobj\n")
-	content := fmt.Sprintf("q\n%.2f 0 0 %.2f 0 0 cm\n/Im0 Do\nQ", wPt, hPt)
-	obj()
-	write("5 0 obj\n<< /Length %d >>\nstream\n%s\nendstream\nendobj\n", len(content), content)
+	write("2 0 obj\n<< /Type /Pages /Kids [%s] /Count %d >>\nendobj\n", strings.Join(kids, " "), len(pages))
+
+	// 每页：Page / Image / Contents
+	pageObjNum = 3
+	for i, p := range pages {
+		wPt := float64(p.W) * 72 / dpi
+		hPt := float64(p.H) * 72 / dpi
+		pageNo := pageObjNum
+		imgNo := pageObjNum + 1
+		contentNo := pageObjNum + 2
+		imgs[i].idx = imgNo
+
+		obj()
+		write("%d 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 %.2f %.2f] /Resources << /XObject << /Im0 %d 0 R >> >> /Contents %d 0 R >>\nendobj\n", pageNo, wPt, hPt, imgNo, contentNo)
+		obj()
+		write("%d 0 obj\n<< /Type /XObject /Subtype /Image /Width %d /Height %d /ImageMask true /BitsPerComponent 1 /Decode [1 0] /Filter /FlateDecode /Length %d >>\nstream\n", imgNo, p.W, p.H, len(imgs[i].compressed))
+		b.Write(imgs[i].compressed)
+		write("\nendstream\nendobj\n")
+		content := fmt.Sprintf("q\n%.2f 0 0 %.2f 0 0 cm\n/Im0 Do\nQ", wPt, hPt)
+		obj()
+		write("%d 0 obj\n<< /Length %d >>\nstream\n%s\nendstream\nendobj\n", contentNo, len(content), content)
+
+		pageObjNum += 3
+	}
 
 	xrefPos := b.Len()
 	write("xref\n0 %d\n", len(offsets)+1)
@@ -53,7 +98,6 @@ func BuildMaskPDF(wPx, hPx int, bits []byte, dpi float64) []byte {
 		write("%010d 00000 n \n", off)
 	}
 	write("trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n", len(offsets)+1, xrefPos)
-	_ = rowBytes
 	return b.Bytes()
 }
 

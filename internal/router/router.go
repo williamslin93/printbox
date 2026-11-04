@@ -5,6 +5,7 @@ package router
 import (
 	"io"
 	"net/http"
+	"net/url"
 	"os"
 	"strconv"
 	"strings"
@@ -490,13 +491,14 @@ func New(cfg *config.Config, svc *service.Service) *gin.Engine {
 		}
 		c.JSON(http.StatusOK, gin.H{"code": 0})
 	})
-	// 模板预览图（JPEG），供后台画布与打印核对
+	// 模板预览图（JPEG），供后台画布与打印核对；page 为 0 起页码
 	adminGroup.POST("/api/templates/preview", func(c *gin.Context) {
 		var req struct {
 			Template   *pdf.Template  `json:"template"`
 			TemplateID string         `json:"template_id"`
 			Data       map[string]any `json:"data"`
 			MaxWidth   int            `json:"max_width"`
+			Page       int            `json:"page"`
 		}
 		if err := c.ShouldBindJSON(&req); err != nil {
 			c.JSON(http.StatusBadRequest, gin.H{"error": "参数错误"})
@@ -511,12 +513,46 @@ func New(cfg *config.Config, svc *service.Service) *gin.Engine {
 			}
 			tpl = t
 		}
-		img, err := svc.TemplatePreview(tpl, req.Data, req.MaxWidth)
+		img, err := svc.TemplatePreview(tpl, req.Data, req.MaxWidth, req.Page)
 		if err != nil {
 			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 			return
 		}
 		c.Data(http.StatusOK, "image/jpeg", img)
+	})
+	// 模板导出 PDF（返回 PDF 附件，供预览弹窗「导出 PDF」）
+	adminGroup.POST("/api/templates/export-pdf", func(c *gin.Context) {
+		var req struct {
+			Template   *pdf.Template  `json:"template"`
+			TemplateID string         `json:"template_id"`
+			Data       map[string]any `json:"data"`
+			DPI        float64        `json:"dpi"`
+		}
+		if err := c.ShouldBindJSON(&req); err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "参数错误"})
+			return
+		}
+		tpl := req.Template
+		if tpl == nil {
+			t, err := svc.GetTemplate(req.TemplateID)
+			if err != nil {
+				c.JSON(http.StatusNotFound, gin.H{"error": err.Error()})
+				return
+			}
+			tpl = t
+		}
+		dpi := req.DPI
+		if dpi <= 0 {
+			dpi = 200
+		}
+		out, _, err := svc.RenderTemplatePDF(tpl, req.Data, dpi)
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+			return
+		}
+		filename := tpl.Name + ".pdf"
+		c.Header("Content-Disposition", `attachment; filename="`+url.PathEscape(filename)+`"`)
+		c.Data(http.StatusOK, "application/pdf", out)
 	})
 	// 执行模板打印
 	adminGroup.POST("/api/templates/print", func(c *gin.Context) {

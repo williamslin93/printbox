@@ -41,7 +41,7 @@ func TestBuildTemplatePDF(t *testing.T) {
 
 func TestBuildTemplatePreviewJPEG(t *testing.T) {
 	tpl := DefaultTemplate("6寸")
-	img, err := BuildTemplatePreviewJPEG(tpl, sampleData(), 600)
+	img, err := BuildTemplatePreviewJPEG(tpl, sampleData(), 600, 0)
 	if err != nil {
 		t.Fatalf("生成预览失败: %v", err)
 	}
