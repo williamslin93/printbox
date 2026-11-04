@@ -125,6 +125,7 @@ CREATE TABLE IF NOT EXISTS template_records (
 	template_id TEXT,
 	title TEXT DEFAULT '',
 	data TEXT DEFAULT '{}',
+	copies INTEGER DEFAULT 1,
 	created_at INTEGER,
 	updated_at INTEGER
 );
@@ -165,6 +166,8 @@ func Open(path string) (*Store, error) {
 	} {
 		_, _ = db.Exec(`ALTER TABLE jobs ADD COLUMN ` + col)
 	}
+	// 迁移：模板打印数据补「份数」列（旧库默认 1 份）
+	_, _ = db.Exec(`ALTER TABLE template_records ADD COLUMN copies INTEGER DEFAULT 1`)
 	return &Store{db: db}, nil
 }
 

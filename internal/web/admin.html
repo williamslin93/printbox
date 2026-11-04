@@ -153,9 +153,9 @@ tr.drag-over td{border-top:2px solid var(--pri)}
 .tl-card.sel{border-color:var(--pri);box-shadow:0 0 0 3px rgba(37,99,235,.12)}
 .tl-card .tl-card-check{position:absolute;left:12px;top:12px;display:flex;align-items:center;gap:6px;z-index:2}
 .tl-card .tl-card-check input{width:15px;height:15px;accent-color:var(--pri);cursor:pointer}
-.tl-card .tl-card-del{position:absolute;right:12px;top:12px;width:28px;height:28px;border-radius:50%;background:var(--danger);color:#fff;border:none;display:flex;align-items:center;justify-content:center;cursor:pointer;opacity:0;transform:scale(.85);transition:.16s}
+.tl-card .tl-card-del{position:absolute;right:12px;top:12px;width:28px;height:28px;border-radius:50%;background:var(--danger);color:#fff;border:none;padding:0;line-height:0;flex:0 0 auto;display:flex;align-items:center;justify-content:center;cursor:pointer;opacity:0;transform:scale(.85);transition:.16s}
 .tl-card:hover .tl-card-del{opacity:1;transform:scale(1)}
-.tl-card .tl-card-del svg{width:14px;height:14px}
+.tl-card .tl-card-del svg{width:14px;height:14px;flex:none;display:block}
 .tl-card-main{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:30px 8px 18px;cursor:pointer;min-height:158px}
 .tl-card-main .tl-thumb{width:100%;height:126px;display:flex;align-items:center;justify-content:center;overflow:hidden}
 .tl-card-main .tl-thumb img{max-width:100%;max-height:126px;border:1px solid var(--border);box-shadow:0 1px 6px rgba(0,0,0,.08);background:#fff}
@@ -224,31 +224,38 @@ tr.drag-over td{border-top:2px solid var(--pri)}
 .te-ico svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
 .te-zoom{display:flex;align-items:center;gap:2px;padding:0 4px;border-right:1px solid var(--border)}
 .te-zoomval{display:flex;align-items:center;border:1px solid var(--border);border-radius:6px;height:30px;padding:0 6px;background:#fff}
-.te-zoomval input{width:38px;border:none;outline:none;text-align:right;font-size:13px;background:transparent;color:var(--text);-moz-appearance:textfield}
+.te-zoomval input{width:52px;border:none;outline:none;text-align:right;font-size:13px;background:transparent;color:var(--text);-moz-appearance:textfield}
 .te-zoomval input::-webkit-outer-spin-button,.te-zoomval input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
 .te-zoomval span{font-size:12px;color:var(--muted);margin-left:2px}
 /* 主区：标尺 + 画布 + 属性面板 */
 .te-main{flex:1;position:relative;display:flex;min-height:0}
-.te-ruler-h{position:absolute;left:20px;right:0;top:0;height:20px;background:#f8fafc;border-bottom:1px solid #e6e9ef;overflow:hidden;pointer-events:none;z-index:4}
-.te-ruler-v{position:absolute;left:0;top:20px;bottom:0;width:20px;background:#f8fafc;border-right:1px solid #e6e9ef;overflow:hidden;pointer-events:none;z-index:4}
-.te-ruler-h i{position:absolute;bottom:0;width:1px;background:#cbd5e1}
-.te-ruler-h b{position:absolute;bottom:10px;transform:translateX(-50%);font-size:9px;font-weight:400;color:#94a3b8;line-height:1}
-.te-ruler-v i{position:absolute;right:0;height:1px;background:#cbd5e1}
-.te-ruler-v b{position:absolute;left:2px;font-size:9px;font-weight:400;color:#94a3b8;line-height:1;transform-origin:0 0}
-.te-scroll{position:absolute;left:20px;right:0;top:20px;bottom:0;overflow:auto;background:#eef1f5}
-.te-stage{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:30px;padding:44px 110px 90px 60px;min-width:100%}
+.te-ruler-h{position:absolute;left:24px;right:0;top:0;height:22px;background:#f8fafc;border-bottom:1px solid #e6e9ef;pointer-events:none;z-index:4;display:block}
+.te-ruler-v{position:absolute;left:0;top:22px;bottom:0;width:24px;background:#f8fafc;border-right:1px solid #e6e9ef;pointer-events:none;z-index:4;display:block}
+.te-ruler-corner{position:absolute;left:0;top:0;width:24px;height:22px;background:#f1f5f9;border-right:1px solid #e6e9ef;border-bottom:1px solid #e6e9ef;z-index:5;display:flex;align-items:center;justify-content:center;font-size:9px;color:#94a3b8;pointer-events:none}
+.te-scroll{position:absolute;left:24px;right:0;top:22px;bottom:0;overflow:auto;background:#eef1f5}
+.te-scroll.can-pan{cursor:grab}
+.te-scroll.panning{cursor:grabbing}
+.te-scroll.panning *{cursor:grabbing !important}
+.te-stage{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:30px;padding:44px 96px 90px 96px;min-width:100%;min-height:100%;box-sizing:border-box;will-change:transform}
 .te-page{position:relative;flex:0 0 auto}
 .te-pagelabel{position:relative;display:flex;align-items:center;height:18px;margin-bottom:6px;font-size:11.5px;color:#94a3b8;white-space:nowrap}
 .te-pagelabel .pl-no{position:absolute;left:0}
 .te-pagelabel .pl-paper{position:absolute;left:50%;transform:translateX(-50%)}
 .te-pagelabel .pl-size{position:absolute;right:0}
+.te-page.active .te-pagelabel .pl-no{color:var(--pri);font-weight:600}
+.te-page.active .tpl-paper{box-shadow:0 0 0 2px rgba(37,99,235,.55),0 2px 10px rgba(0,0,0,.07)}
+.te-pagetabs{display:flex;align-items:center;gap:4px;padding:0 4px;max-width:38vw;overflow-x:auto}
+.te-pagetab{height:26px;min-width:26px;padding:0 8px;border-radius:13px;border:1px solid var(--border);background:#fff;color:var(--muted);font-size:12px;cursor:pointer;white-space:nowrap}
+.te-pagetab:hover{border-color:var(--pri);color:var(--pri)}
+.te-pagetab.on{background:var(--pri);border-color:var(--pri);color:#fff}
+.te-paper-sel{height:30px;border:1px solid var(--border);border-radius:6px;background:#fff;color:var(--text);font-size:12.5px;padding:0 6px;max-width:190px}
 .tpl-paper{position:relative;background:#fff;border:1px solid #dfe3ea;box-shadow:0 2px 10px rgba(0,0,0,.07)}
 /* 网格纸：纸张底纹为方格坐标纸，便于对齐排版 */
-.te-grid{position:absolute;inset:0;pointer-events:none;background-image:linear-gradient(to right,#e3e9f2 1px,transparent 1px),linear-gradient(to bottom,#e3e9f2 1px,transparent 1px),linear-gradient(to right,#f2f5fa 1px,transparent 1px),linear-gradient(to bottom,#f2f5fa 1px,transparent 1px);background-size:50px 50px,50px 50px,10px 10px,10px 10px}
-.tpl-paper img{display:block;width:100%;height:100%;position:relative;z-index:1}
+.te-grid{position:absolute;inset:0;pointer-events:none;z-index:1;--g-minor:10px;--g-major:50px;background-image:linear-gradient(to right,rgba(100,116,139,.30) 1px,transparent 1px),linear-gradient(to bottom,rgba(100,116,139,.30) 1px,transparent 1px),linear-gradient(to right,rgba(148,163,184,.16) 1px,transparent 1px),linear-gradient(to bottom,rgba(148,163,184,.16) 1px,transparent 1px);background-size:var(--g-major) var(--g-major),var(--g-major) var(--g-major),var(--g-minor) var(--g-minor),var(--g-minor) var(--g-minor)}
+.tpl-paper img{display:block;width:100%;height:100%;position:absolute;left:0;top:0;z-index:0;pointer-events:none}
 .tpl-paper .tpl-overlay{position:absolute;inset:0;z-index:2}
 /* 每页右下角悬浮操作：添加页 / 复制页 / 删除页 */
-.te-pageops{position:absolute;right:-6px;bottom:-6px;display:flex;gap:5px;align-items:center;padding:4px;background:#fff;border:1px solid var(--border);border-radius:10px;box-shadow:0 3px 12px rgba(0,0,0,.14);z-index:8}
+.te-pageops{position:absolute;right:-44px;bottom:0;display:flex;flex-direction:column;gap:5px;align-items:center;padding:4px;background:#fff;border:1px solid var(--border);border-radius:10px;box-shadow:0 3px 12px rgba(0,0,0,.14);z-index:8}
 .te-opbtn{width:28px;height:28px;border-radius:7px;border:1px solid transparent;background:transparent;cursor:pointer;display:flex;align-items:center;justify-content:center;color:#64748b;padding:0;transition:.15s}
 .te-opbtn:hover{background:#eff6ff;border-color:#bfdbfe;color:var(--pri)}
 .te-opbtn.danger:hover{background:#fef2f2;border-color:#fecaca;color:var(--danger)}
@@ -509,6 +516,8 @@ button.btn-disabled{background:#e5e7eb !important;color:#9ca3af !important;borde
 .pager-left{display:flex;align-items:center;gap:10px}
 .pager-right{display:flex;align-items:center;gap:8px}
 .pager input[type=number]{padding:4px 6px;border:1px solid var(--border);border-radius:6px;font-size:13px}
+.pager select{height:30px;padding:0 8px;border:1px solid var(--border);border-radius:6px;font-size:13px;background:#fff;color:var(--text)}
+.pager button.ghost[disabled]{opacity:.45;cursor:not-allowed}
 /* 纸张信息标签：上边沿左右吸附 */
 .idp-size-tag-l{position:absolute;z-index:6;background:rgba(17,24,39,.82);color:#fff;font-size:11px;line-height:1;padding:4px 8px;border-radius:5px 0 0 5px;pointer-events:none;white-space:nowrap}
 .idp-size-tag-r{position:absolute;z-index:6;background:rgba(17,24,39,.82);color:#fff;font-size:11px;line-height:1;padding:4px 8px;border-radius:0 5px 5px 0;pointer-events:none;white-space:nowrap}
@@ -958,31 +967,46 @@ body.dark .tf-tag{background:#172554;color:#93c5fd}
 </div>
 
 <!-- ===== 打印数据弹窗：展示 / 编辑该模板下的数据记录 ===== -->
-<div class="tl-modal-mask hidden" id="tl-data-modal">
-  <div class="tl-modal">
-    <div class="tl-modal-head">
-      <div class="tl-modal-title"><svg class="ico"><use href="#ico-clipboard"/></svg> <span id="tl-data-title">打印数据</span></div>
-      <button class="tl-x" onclick="tplDataClose()" title="关闭">✕</button>
-    </div>
-    <div class="tl-modal-bar">
-      <input type="text" id="tl-data-search" placeholder="搜索数据标题" oninput="tplDataSearch(this.value)" style="width:190px">
-      <button class="tl-btn primary sm" onclick="tplDataNew()"><svg class="ico"><use href="#ico-plus"/></svg> 新增数据</button>
-      <button class="tl-btn ghost sm" onclick="tplDataImport()"><svg class="ico"><use href="#ico-download"/></svg> 导入 CSV</button>
+<div class="view" id="v-tpl-data">
+  <div class="backbar">
+    <button onclick="tplDataBack()"><svg class="ico"><use href="#ico-arrow-left"/></svg> 返回</button>
+    <h1 id="tl-data-title">打印数据</h1>
+    <div class="grow"></div>
+    <span class="hint" id="tl-data-tplname"></span>
+  </div>
+  <div class="panel">
+    <div class="tl-bar" style="padding:0 0 12px">
+      <div class="tl-search" style="width:220px">
+        <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="7"/><line x1="15.6" y1="15.6" x2="21" y2="21"/></svg>
+        <input type="text" id="tl-data-search" placeholder="搜索数据标题" oninput="tplDataSearch(this.value)">
+      </div>
+      <button class="tl-btn primary" onclick="tplDataNew()"><svg class="ico"><use href="#ico-plus"/></svg> 新增数据</button>
+      <button class="tl-btn primary" onclick="tplDataImport()"><svg class="ico"><use href="#ico-download"/></svg> 导入 CSV</button>
       <input type="file" id="tl-data-file" accept=".csv,text/csv" style="display:none" onchange="tplDataImportFile(this)">
       <div class="grow"></div>
       <label class="tl-check"><input type="checkbox" id="tl-data-checkall" onchange="tplDataCheckAll(this.checked)"><span>全选</span></label>
       <span class="tl-batch-count">已选 <b id="tl-data-selcount">0</b> 项</span>
-      <button class="tl-btn ghost sm" onclick="tplDataBatchDelete()">批量删除</button>
-      <button class="tl-btn ok sm" onclick="tplDataBatchPrint()"><svg class="ico"><use href="#ico-printer"/></svg> 批量打印</button>
+      <button class="tl-btn ghost" onclick="tplDataBatchDelete()"><svg class="ico"><use href="#ico-trash"/></svg> 批量删除</button>
+      <button class="tl-btn ok" onclick="tplDataBatchPrint()"><svg class="ico"><use href="#ico-printer"/></svg> 批量打印</button>
     </div>
-    <div class="tl-modal-body" id="tl-data-body"></div>
-    <div class="tl-modal-foot">
-      <label class="tl-check">份数 <input type="number" id="tl-data-copies" value="1" min="1" max="99" style="width:64px;margin-left:6px"></label>
-      <label class="tl-check">打印机
-        <select id="tl-data-printer" style="margin-left:6px;min-width:150px"><option value="">默认打印机</option></select>
-      </label>
-      <div class="grow"></div>
-      <span class="hint" id="tl-data-status"></span>
+    <div id="tl-data-body"></div>
+    <div class="pager">
+      <div class="pager-left">
+        <span class="hint" id="tl-data-total">共 0 条</span>
+        <select id="tl-data-pagesize" onchange="tplDataSetPageSize(this.value)">
+          <option value="10">10 条/页</option><option value="20">20 条/页</option><option value="50">50 条/页</option><option value="100">100 条/页</option>
+        </select>
+      </div>
+      <div class="pager-right">
+        <span class="hint">打印机</span>
+        <select id="tl-data-printer" style="height:28px;min-width:140px"><option value="">默认打印机</option></select>
+        <button class="ghost" id="tl-data-prev" onclick="tplDataGoPage(TPL_REC_PAGE-1)">上一页</button>
+        <span class="hint" id="tl-data-pageinfo">1 / 1</span>
+        <button class="ghost" id="tl-data-next" onclick="tplDataGoPage(TPL_REC_PAGE+1)">下一页</button>
+        <span class="hint">跳至</span>
+        <input type="number" id="tl-data-jump" min="1" value="1" onchange="tplDataJump(this.value)" style="width:56px">
+        <span class="hint">页</span>
+      </div>
     </div>
   </div>
 </div>
@@ -996,6 +1020,7 @@ body.dark .tf-tag{background:#172554;color:#93c5fd}
     </div>
     <div class="tl-modal-body" style="padding:16px 18px">
       <div class="tl-form-row"><label>数据标题</label><input type="text" id="tl-rec-name" placeholder="留空则自动取第一条字段值" style="flex:1"></div>
+      <div class="tl-form-row"><label>打印份数</label><input type="number" id="tl-rec-copies" min="1" max="99" value="1" style="width:96px"><span class="hint" style="margin-left:8px">该条数据的默认份数，批量打印时逐条生效</span></div>
       <div id="tl-rec-fields" class="tl-rec-fields"></div>
       <div class="hint" style="margin-top:10px">字段名来自模板中定义的字段；表格列按行填写，一行一条。</div>
     </div>
@@ -1003,6 +1028,49 @@ body.dark .tf-tag{background:#172554;color:#93c5fd}
       <div class="grow"></div>
       <button class="tl-btn ghost" onclick="$('tl-rec-modal').classList.add('hidden')">取消</button>
       <button class="tl-btn primary" onclick="tplRecSave()">保存</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== 二维码 / 条形码生成器 ===== -->
+<div class="tl-modal-mask hidden" id="tl-code-modal">
+  <div class="tl-modal narrow" style="width:min(620px,94vw)">
+    <div class="tl-modal-head">
+      <div class="tl-modal-title"><svg class="ico"><use href="#ico-image"/></svg> <span id="tl-code-title">二维码生成器</span></div>
+      <button class="tl-x" onclick="codeGenClose()" title="关闭">✕</button>
+    </div>
+    <div class="tl-modal-body" style="padding:16px 18px;display:flex;gap:18px;align-items:flex-start">
+      <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:10px">
+        <div class="tl-form-row"><label>类型</label>
+          <select id="tl-code-kind" onchange="codeGenKindChange()">
+            <option value="qrcode">二维码</option><option value="barcode">条形码</option>
+          </select></div>
+        <div class="tl-form-row"><label>内容</label>
+          <input type="text" id="tl-code-content" placeholder="如 PO20261104 或 {order_no}" oninput="codeGenPreviewSoon()" style="flex:1"></div>
+        <div class="tl-form-row" id="tl-code-level-row"><label>纠错级</label>
+          <select id="tl-code-level" onchange="codeGenPreviewSoon()">
+            <option value="L">L（7%）</option><option value="M" selected>M（15%）</option><option value="Q">Q（25%）</option><option value="H">H（30%）</option>
+          </select></div>
+        <div class="tl-form-row" id="tl-code-symb-row" style="display:none"><label>码制</label>
+          <select id="tl-code-symb"><option value="CODE128">CODE128（数字/字母）</option></select></div>
+        <div class="tl-form-row"><label>字段名</label><input type="text" id="tl-code-key" placeholder="留空自动生成" style="flex:1"></div>
+        <div class="tl-form-row"><label>显示名</label><input type="text" id="tl-code-label" placeholder="二维码" style="flex:1"></div>
+        <div class="tl-form-row"><label>宽 / 高 mm</label>
+          <input type="number" id="tl-code-w" value="30" min="5" max="300" oninput="codeGenPreviewSoon()">
+          <input type="number" id="tl-code-h" value="30" min="5" max="300" oninput="codeGenPreviewSoon()"></div>
+        <div class="hint" style="line-height:1.7">内容支持 <b>{字段名}</b> 占位，打印时按数据替换；预览与打印走同一条后端渲染链路。</div>
+      </div>
+      <div style="width:190px;flex:none;display:flex;flex-direction:column;align-items:center;gap:8px">
+        <div style="width:180px;height:180px;border:1px solid var(--border);border-radius:8px;background:#fff;display:flex;align-items:center;justify-content:center;overflow:hidden">
+          <img id="tl-code-img" alt="预览" style="max-width:100%;max-height:100%">
+        </div>
+        <span class="hint" id="tl-code-tip" style="text-align:center;min-height:16px"></span>
+      </div>
+    </div>
+    <div class="tl-modal-foot">
+      <div class="grow"></div>
+      <button class="tl-btn ghost" onclick="codeGenClose()">取消</button>
+      <button class="tl-btn primary" onclick="codeGenApply()">确定</button>
     </div>
   </div>
 </div>
@@ -1028,6 +1096,12 @@ body.dark .tf-tag{background:#172554;color:#93c5fd}
     <div class="te-group">
       <button class="te-btn" title="添加一页" onclick="tplAddPage()"><svg class="ico"><use href="#ico-plus"/></svg> 添加页</button>
     </div>
+    <div class="te-group">
+      <div class="te-pagetabs" id="tp-pagetabs"></div>
+    </div>
+    <div class="te-group">
+      <select class="te-paper-sel" id="tp-paper-sel" title="当前页纸张规格（实时生效）" onchange="tplApplyPaper(this.value)"></select>
+    </div>
     <div class="grow"></div>
     <!-- 缩放 + 对齐 + 设置 + 预览 / 保存 -->
     <div class="te-zoom">
@@ -1050,8 +1124,9 @@ body.dark .tf-tag{background:#172554;color:#93c5fd}
 
   <!-- 标尺 + 画布 -->
   <div class="te-main">
-    <div class="te-ruler-h" id="tp-ruler-h"></div>
-    <div class="te-ruler-v" id="tp-ruler-v"></div>
+    <canvas class="te-ruler-h" id="tp-ruler-h"></canvas>
+    <canvas class="te-ruler-v" id="tp-ruler-v"></canvas>
+    <div class="te-ruler-corner" id="tp-ruler-corner">mm</div>
     <div class="te-scroll" id="tp-scroll">
       <div class="te-stage" id="tp-stage">
         <!-- 多页纸张由 JS 动态渲染 -->
@@ -1793,7 +1868,8 @@ $('login-pass').addEventListener('keydown', e=>{ if(e.key==='Enter') doLogin(); 
 /* 导航 */
 document.querySelectorAll('#nav a').forEach(a => a.onclick = () => switchView(a.dataset.v));
 function switchView(v){
-  document.querySelectorAll('#nav a').forEach(x=>x.classList.toggle('on', x.dataset.v===v));
+  const navKey = (v === 'tpl-data') ? 'tpl' : v;
+  document.querySelectorAll('#nav a').forEach(x=>x.classList.toggle('on', x.dataset.v===navKey));
   document.querySelectorAll('.view').forEach(x=>x.classList.remove('on'));
   const el=$('v-'+v); if(el) el.classList.add('on');
   ({home:loadHome, air:loadShares, logs:loadOrders, settings:loadBilling, account:loadAccount, printers:loadPrinters, storage:loadStorage, local:loadLocal, idphoto:ipShow, shop:loadShop, tpl:loadTemplates})[v]?.();
@@ -2685,14 +2761,66 @@ async function openPriceRecords(){
 let TPL_LIST = [], TPL_CUR = null, TPL_SEL = null, TPL_ROWS = 0, TPL_SAMPLE = false, TPL_BUSY = false;
 let TPL_ZOOM = 60, TPL_SEL_IDS = new Set(), TPL_COUNT = {}, TPL_KEYWORD = '', TPL_KEYWORD_REC = '';
 let TPL_RECS = [], TPL_REC_TPL = null, TPL_REC_SEL = new Set(), TPL_REC_EDIT = null;
+let TPL_REC_PAGE = 1, TPL_REC_PAGE_SIZE = 10; // 打印数据页：当前页 / 每页条数（前端切片）
 let TPL_PAGE = 0; // 设计器当前页索引（0 起）
 let TPL_PV_ZOOM = 100, TPL_PV_PAGE = 0; // 预览弹窗缩放 / 当前预览页
-const TPL_PAPERS = {A4:[210,297], A5:[148,210], A3:[297,420], '6寸':[102,152], '7寸':[127,178], '10寸':[203,254], '80mm':[80,200]};
-const TPL_PAPER_NAMES = {A4:'A4', A5:'A5', A3:'A3', '5寸':'5寸', '6寸':'6寸', '7寸':'7寸', '8寸':'8寸', '10寸':'10寸', '80mm':'80mm'};
+/* PAPERS_BEGIN 纸张规格单一来源：后端 paper_test.go 解析本表并与 PaperSizeMM 逐项比对，增删需两端同步 */
+const TPL_PAPER_LIST = [
+  {n:'A4',     w:210, h:297, g:'标准'},
+  {n:'A5',     w:148, h:210, g:'标准'},
+  {n:'A3',     w:297, h:420, g:'标准'},
+  {n:'B5',     w:176, h:250, g:'标准'},
+  {n:'B4',     w:250, h:353, g:'标准'},
+  {n:'Letter', w:216, h:279, g:'标准'},
+  {n:'Legal',  w:216, h:356, g:'标准'},
+  {n:'5寸',    w:89,  h:127, g:'照片'},
+  {n:'6寸',    w:102, h:152, g:'照片'},
+  {n:'7寸',    w:127, h:178, g:'照片'},
+  {n:'8寸',    w:152, h:203, g:'照片'},
+  {n:'10寸',   w:203, h:254, g:'照片'},
+  {n:'241x280', w:241, h:280, g:'单据'},
+  {n:'241x140', w:241, h:140, g:'单据'},
+  {n:'241x93',  w:241, h:93,  g:'单据'},
+  {n:'210x140', w:210, h:140, g:'单据'},
+  {n:'100x150', w:100, h:150, g:'单据'},
+  {n:'100x180', w:100, h:180, g:'单据'},
+  {n:'80mm',   w:80,  h:200, g:'小票'},
+  {n:'58mm',   w:58,  h:200, g:'小票'},
+  {n:'50x30',  w:50,  h:30,  g:'标签'},
+  {n:'70x50',  w:70,  h:50,  g:'标签'},
+  {n:'40x30',  w:40,  h:30,  g:'标签'}
+];
+/* PAPERS_END */
+const TPL_PAPER_GROUPS = ['标准','照片','单据','小票','标签'];
+const TPL_PAPERS = Object.fromEntries(TPL_PAPER_LIST.map(p=>[p.n,[p.w,p.h]]));
+const TPL_PAPER_LABELS = {
+  '241x280':'241×280 连续纸（整张）', '241x140':'241×140 二等分', '241x93':'241×93 三等分',
+  '210x140':'210×140 发票', '100x150':'100×150 快递面单', '100x180':'100×180 快递面单（大）',
+  '80mm':'80mm 热敏小票', '58mm':'58mm 热敏小票',
+  '50x30':'50×30 标签', '70x50':'70×50 标签', '40x30':'40×30 标签'
+};
+// 纸张下拉选项（单一渲染入口，工具栏与属性面板共用，避免两处各写一份）
+function tplPaperOptionsHTML(curW, curH){
+  return TPL_PAPER_GROUPS.map(g=>{
+    const items = TPL_PAPER_LIST.filter(p=>p.g===g);
+    if(!items.length) return '';
+    return `<optgroup label="${g}">` + items.map(p=>{
+      const label = TPL_PAPER_LABELS[p.n] || `${p.n} ${p.w}×${p.h}mm`;
+      const sel = Math.round(p.w)===Math.round(curW) && Math.round(p.h)===Math.round(curH) ? ' selected' : '';
+      return `<option value="${p.n}"${sel}>${label}</option>`;
+    }).join('') + `</optgroup>`;
+  }).join('') + `<optgroup label="自定义"><option value="__custom"${TPL_PAPER_LIST.some(p=>Math.round(p.w)===Math.round(curW)&&Math.round(p.h)===Math.round(curH))?'':' selected'}>自定义尺寸</option></optgroup>`;
+}
 // 设计器当前页（多页数组）访问器
 const tplPages = () => (TPL_CUR && TPL_CUR.pages && TPL_CUR.pages.length) ? TPL_CUR.pages : (TPL_CUR ? [{page:TPL_CUR.page||{width:210,height:297}, fields:TPL_CUR.fields||[], table:TPL_CUR.table||null}] : []);
 const tplCurPage = () => { const p = tplPages(); if(TPL_PAGE >= p.length) TPL_PAGE = Math.max(0, p.length-1); return p[TPL_PAGE] || {page:{width:210,height:297}, fields:[], table:null}; };
 const tplPageSize = p => p && p.page ? [p.page.width||210, p.page.height||297] : [210,297];
+// 列表卡片用：多页取首页，旧扁平结构兜底 t.page
+function tplFirstPageSize(t){
+  const pages = (t && t.pages && t.pages.length) ? t.pages : null;
+  const p = (pages && pages[0] && pages[0].page) || (t && t.page) || {};
+  return [p.width || 210, p.height || 297];
+}
 
 /* ---------- 列表页 ---------- */
 async function loadTemplates(keepSel){
@@ -2737,7 +2865,8 @@ function renderTplGrid(){
     return;
   }
   grid.innerHTML = list.map(t=>{
-    const paper = (t.page && t.page.width && t.page.height) ? `${Math.round(t.page.width)}×${Math.round(t.page.height)}mm` : 'A4';
+    const [pw, ph] = tplFirstPageSize(t);
+    const paper = `${Math.round(pw)}×${Math.round(ph)}mm` + (tplPaperName(pw, ph)==='自定义' ? '' : ' ' + tplPaperName(pw, ph));
     const n = TPL_COUNT[t.id] || 0;
     const sel = TPL_SEL_IDS.has(t.id);
     return `<div class="tl-card${sel?' sel':''}" data-id="${esc(t.id)}">
@@ -2849,25 +2978,30 @@ function tplDownloadJSON(obj, filename){
   setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); }, 800);
 }
 
-/* ---------- 打印数据弹窗 ---------- */
+/* ---------- 打印数据（独立页） ---------- */
 async function tplDataOpen(tplId){
-  TPL_REC_TPL = TPL_LIST.find(t=>t.id===tplId) || await (async()=>({data:null}))();
-  if(!TPL_REC_TPL || !TPL_REC_TPL.id){
-    const all = await api('/api/templates');
-    TPL_REC_TPL = ((all&&all.data)||[]).find(t=>t.id===tplId);
-  }
-  if(!TPL_REC_TPL){ toast('模板不存在','error'); return; }
-  $('tl-data-title').textContent = '打印数据 · ' + (TPL_REC_TPL.name||'');
-  $('tl-data-search').value = '';
+  let t = TPL_LIST.find(x=>x.id===tplId);
+  if(!t){ const all = await api('/api/templates'); TPL_LIST = (all&&all.data)||TPL_LIST; t = TPL_LIST.find(x=>x.id===tplId); }
+  if(!t){ toast('模板不存在','error'); return; }
+  TPL_REC_TPL = t;
   TPL_REC_SEL.clear();
   TPL_KEYWORD_REC = '';
-  $('tl-data-modal').classList.remove('hidden');
+  TPL_REC_PAGE = 1;
+  $('tl-data-title').textContent = '打印数据';
+  $('tl-data-tplname').textContent = '模板：' + (t.name || '');
+  $('tl-data-search').value = '';
+  switchView('tpl-data');
   fillPrinterSelect('tl-data-printer');
   await tplDataLoad();
 }
 
-function tplDataSearch(v){ TPL_KEYWORD_REC = (v||'').trim().toLowerCase(); tplDataRender(); }
-function tplDataClose(){ $('tl-data-modal').classList.add('hidden'); }
+// 兼容旧调用（原弹窗关闭按钮）
+function tplDataClose(){ tplDataBack(); }
+
+function tplDataBack(){
+  TPL_REC_TPL = null; TPL_REC_PAGE = 1; TPL_REC_SEL.clear();
+  switchView('tpl');
+}
 
 async function tplDataLoad(){
   const r = await api('/api/template-records?template_id='+encodeURIComponent(TPL_REC_TPL.id));
@@ -2875,48 +3009,73 @@ async function tplDataLoad(){
   tplDataRender();
 }
 
+function tplDataFiltered(){
+  return TPL_KEYWORD_REC ? TPL_RECS.filter(x=>(x.title||'').toLowerCase().includes(TPL_KEYWORD_REC)) : TPL_RECS;
+}
+
 function tplDataRender(){
   const body = $('tl-data-body');
   if(!body) return;
-  const list = TPL_KEYWORD_REC ? TPL_RECS.filter(x=>(x.title||'').toLowerCase().includes(TPL_KEYWORD_REC)) : TPL_RECS;
-  if(!list.length){
+  const all = tplDataFiltered();
+  const pages = Math.max(1, Math.ceil(all.length / TPL_REC_PAGE_SIZE));
+  if(TPL_REC_PAGE > pages) TPL_REC_PAGE = pages;
+  if(TPL_REC_PAGE < 1) TPL_REC_PAGE = 1;
+  const start = (TPL_REC_PAGE - 1) * TPL_REC_PAGE_SIZE;
+  const list = all.slice(start, start + TPL_REC_PAGE_SIZE);
+
+  if(!all.length){
     body.innerHTML = '<div class="tl-empty-row">'+(TPL_RECS.length ? '没有匹配的数据' : '还没有打印数据，点击「新增数据」或「导入 CSV」开始')+'</div>';
-    tplDataRenderSel();
-    return;
+  }else{
+    const rows = list.map(x=>`<tr>
+        <td style="width:42px"><input type="checkbox" ${TPL_REC_SEL.has(x.id)?'checked':''} onchange="tplDataToggle('${x.id}',this.checked)"></td>
+        <td class="wrap"><b>${esc(x.title||'未命名')}</b></td>
+        <td><input type="number" min="1" max="99" value="${x.copies||1}" title="打印份数" style="width:68px;height:26px;border:1px solid var(--border);border-radius:5px;padding:0 6px;font-size:12px" onchange="tplRecSetCopies('${x.id}',this.value)"></td>
+        <td>${ts(x.created_at)}</td>
+        <td><div class="tl-rowact"><button onclick="tplRecEdit('${x.id}')">编辑</button><button onclick="tplRecPrint('${x.id}')">打印</button><button class="del" onclick="tplRecDelete('${x.id}')">删除</button></div></td>
+      </tr>`).join('');
+    body.innerHTML = `<table class="tl-table"><thead><tr><th style="width:42px"></th><th>数据标题</th><th style="width:104px">打印份数</th><th style="width:168px">创建时间</th><th style="width:180px">操作</th></tr></thead><tbody>${rows}</tbody></table>`;
   }
-  const cols = ((TPL_REC_TPL.table && TPL_REC_TPL.table.columns) || []).slice(0,4);
-  const fields = (TPL_REC_TPL.fields||[]).slice(0,2);
-  const heads = ['<th style="width:42px"></th>','<th>数据标题</th>'];
-  fields.forEach(f=>heads.push('<th>'+esc(f.label||f.key)+'</th>'));
-  cols.forEach(c=>heads.push('<th>'+esc(c.title||c.key)+'</th>'));
-  heads.push('<th>更新时间</th><th style="width:150px">操作</th>');
-
-  const rows = list.map(x=>{
-    const d = x.data || {};
-    const tds = ['<td><input type="checkbox" '+(TPL_REC_SEL.has(x.id)?'checked':'')+' onchange="tplDataToggle(\''+x.id+'\',this.checked)"></td>',
-      '<td class="wrap"><b>'+esc(x.title||'未命名')+'</b></td>'];
-    fields.forEach(f=>tds.push('<td class="wrap">'+esc(d[f.key]==null?'':d[f.key])+'</td>'));
-    const r0 = (Array.isArray(d.rows) && d.rows[0]) || {};
-    cols.forEach(c=>tds.push('<td>'+esc(r0[c.key]==null?'':r0[c.key])+'</td>'));
-    tds.push('<td>'+ts(x.updated_at)+'</td>');
-    tds.push('<td><div class="tl-rowact"><button onclick="tplRecEdit(\''+x.id+'\')">编辑</button><button onclick="tplRecPrint(\''+x.id+'\')">打印</button><button class="del" onclick="tplRecDelete(\''+x.id+'\')">删除</button></div></td>');
-    return '<tr>'+tds.join('')+'</tr>';
-  }).join('');
-
-  body.innerHTML = '<table class="tl-table"><thead><tr>'+heads.join('')+'</tr></thead><tbody>'+rows+'</tbody></table>';
+  $('tl-data-total').textContent = '共 ' + all.length + ' 条' + (all.length !== TPL_RECS.length ? '（筛选前 ' + TPL_RECS.length + ' 条）' : '');
+  $('tl-data-pageinfo').textContent = TPL_REC_PAGE + ' / ' + pages;
+  const prev = $('tl-data-prev'), next = $('tl-data-next');
+  if(prev) prev.disabled = TPL_REC_PAGE <= 1;
+  if(next) next.disabled = TPL_REC_PAGE >= pages;
+  const jump = $('tl-data-jump'); if(jump) jump.value = TPL_REC_PAGE;
   tplDataRenderSel();
 }
 
+function tplDataGoPage(p){
+  const pages = Math.max(1, Math.ceil(tplDataFiltered().length / TPL_REC_PAGE_SIZE));
+  const n = Math.max(1, Math.min(Math.round(p)||1, pages));
+  if(n === TPL_REC_PAGE) return;
+  TPL_REC_PAGE = n;
+  tplDataRender();
+}
+function tplDataJump(v){ tplDataGoPage(+v||1); }
+function tplDataSetPageSize(v){ TPL_REC_PAGE_SIZE = +v||10; TPL_REC_PAGE = 1; tplDataRender(); }
+function tplDataSearch(v){ TPL_KEYWORD_REC = (v||'').trim().toLowerCase(); TPL_REC_PAGE = 1; tplDataRender(); }
+
 function tplDataToggle(id, on){ if(on) TPL_REC_SEL.add(id); else TPL_REC_SEL.delete(id); tplDataRenderSel(); }
 function tplDataCheckAll(on){
-  const list = TPL_KEYWORD_REC ? TPL_RECS.filter(x=>(x.title||'').toLowerCase().includes(TPL_KEYWORD_REC)) : TPL_RECS;
-  list.forEach(x=>{ if(on) TPL_REC_SEL.add(x.id); else TPL_REC_SEL.delete(x.id); });
+  tplDataFiltered().forEach(x=>{ if(on) TPL_REC_SEL.add(x.id); else TPL_REC_SEL.delete(x.id); });
   tplDataRender();
 }
 function tplDataRenderSel(){
   const n = $('tl-data-selcount'); if(n) n.textContent = TPL_REC_SEL.size;
   const all = $('tl-data-checkall');
-  if(all) all.checked = TPL_RECS.length>0 && TPL_RECS.every(x=>TPL_REC_SEL.has(x.id));
+  if(all){ const f = tplDataFiltered(); all.checked = f.length > 0 && f.every(x=>TPL_REC_SEL.has(x.id)); }
+}
+
+// 行内改份数：带上原有标题与数据整体保存，避免覆盖
+async function tplRecSetCopies(id, v){
+  const rec = TPL_RECS.find(x=>x.id===id);
+  if(!rec) return;
+  const n = Math.max(1, Math.min(99, Math.round(+v)||1));
+  const r = await api('/api/template-records', {method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({id, template_id: rec.template_id, title: rec.title, data: rec.data, copies: n})});
+  if(!r || r.code!==0){ toast('份数保存失败：'+((r&&r.error)||''),'error'); return; }
+  rec.copies = n;
+  tplDataRender();
 }
 
 /* 新增 / 编辑数据 */
@@ -2926,6 +3085,7 @@ function tplRecEdit(id){
   TPL_REC_EDIT = id ? TPL_RECS.find(x=>x.id===id) : null;
   $('tl-rec-title').textContent = TPL_REC_EDIT ? '编辑数据' : '新增数据';
   $('tl-rec-name').value = TPL_REC_EDIT ? (TPL_REC_EDIT.title||'') : '';
+  $('tl-rec-copies').value = TPL_REC_EDIT ? (TPL_REC_EDIT.copies||1) : 1;
   const data = (TPL_REC_EDIT && TPL_REC_EDIT.data) || {};
   const rows = Array.isArray(data.rows) ? data.rows : [];
   const wrap = $('tl-rec-fields');
@@ -2985,7 +3145,8 @@ async function tplRecSave(){
     const rows = tplRecCollectRows();
     if(rows.length) data.rows = rows;
   }
-  const payload = {template_id: TPL_REC_TPL.id, title: $('tl-rec-name').value.trim(), data};
+  const payload = {template_id: TPL_REC_TPL.id, title: $('tl-rec-name').value.trim(), data,
+    copies: Math.max(1, Math.min(99, Math.round(+$('tl-rec-copies').value)||1))};
   if(TPL_REC_EDIT && TPL_REC_EDIT.id) payload.id = TPL_REC_EDIT.id;
   const r = await api('/api/template-records', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload)});
   if(!r || r.code!==0){ toast('保存失败：'+((r&&r.error)||''),'error'); return; }
@@ -3012,7 +3173,7 @@ async function tplRecDelete(id){
 
 async function tplRecPrint(id){
   const r = await api('/api/template-records/print', {method:'POST', headers:{'Content-Type':'application/json'},
-    body:JSON.stringify({ids:[id], copies:+($('tl-data-copies').value||1), printer:$('tl-data-printer').value||'', dpi:200})});
+    body:JSON.stringify({ids:[id], copies:0, printer:$('tl-data-printer').value||'', dpi:200})});
   if(!r || r.code!==0){ toast('打印失败：'+((r&&r.error)||''),'error'); return; }
   if(r.data.failed){ toast('打印失败：'+(r.data.errors||[]).join('；'),'error'); return; }
   beep(); toast('已发送打印');
@@ -3021,12 +3182,11 @@ async function tplRecPrint(id){
 async function tplDataBatchPrint(){
   const ids = [...TPL_REC_SEL];
   if(!ids.length){ toast('请先勾选要打印的数据','error'); return; }
-  $('tl-data-status').textContent = '正在批量打印…';
+  toast('正在批量打印…');
   const r = await api('/api/template-records/print', {method:'POST', headers:{'Content-Type':'application/json'},
-    body:JSON.stringify({ids, copies:+($('tl-data-copies').value||1), printer:$('tl-data-printer').value||'', dpi:200})});
-  if(!r || r.code!==0){ $('tl-data-status').textContent=''; toast('批量打印失败：'+((r&&r.error)||''),'error'); return; }
+    body:JSON.stringify({ids, copies:0, printer:$('tl-data-printer').value||'', dpi:200})});
+  if(!r || r.code!==0){ toast('批量打印失败：'+((r&&r.error)||''),'error'); return; }
   const d = r.data;
-  $('tl-data-status').textContent = `成功 ${d.success} 条${d.failed?('，失败 '+d.failed+' 条'):''}`;
   if(d.success) beep();
   toast(d.failed ? `批量打印完成：成功 ${d.success}，失败 ${d.failed}` : `批量打印完成：共 ${d.success} 条`);
 }
@@ -3127,6 +3287,7 @@ function tplOpen(id){
   $('te-props').classList.add('collapsed');
   $('tpl-editor').classList.remove('hidden');
   document.body.style.overflow = 'hidden';
+  tplBindPan();
   tplZoomFit();
 }
 
@@ -3149,12 +3310,23 @@ function tplSetZoom(v){
 function tplZoomFit(){
   if(!TPL_CUR) return;
   const sc = $('tp-scroll');
-  const availW = Math.max(240, (sc? sc.clientWidth : 900) - 170);
-  const availH = Math.max(260, (sc? sc.clientHeight : 700) - 130);
+  const availW = Math.max(240, (sc? sc.clientWidth : 900) - 200);
+  const availH = Math.max(240, (sc? sc.clientHeight : 700) - 150);
   const pg = tplCurPage();
   const [w, h] = tplPageSize(pg);
   TPL_ZOOM = Math.max(20, Math.min(400, Math.round(Math.min(availW/w, availH/h)*100)));
+  TPL_PAN_OFF = {x:0, y:0};
   tplRender();
+  setTimeout(()=>{ tplResetPan(); tplCenterScroll(); }, 30);
+}
+
+// 滚动到画布中心（纸张居中显示）
+function tplCenterScroll(){
+  const sc = $('tp-scroll');
+  if(!sc) return;
+  sc.scrollLeft = Math.max(0, (sc.scrollWidth - sc.clientWidth) / 2);
+  sc.scrollTop = Math.max(0, (sc.scrollHeight - sc.clientHeight) / 2);
+  tplRenderRulers(TPL_ZOOM / 100);
 }
 
 // 示例数据：收集所有页字段默认值 + 首个表格示例行
@@ -3184,55 +3356,70 @@ function tplRender(){
   tplRenderPages(scale);
   tplRenderRulers(scale);
   tplRenderOverlay(scale);
+  tplRenderPageTabs();
+  tplSyncPaperSelect();
   tplRenderProp();
   tplSchedulePreview();
 }
 
-// 生成多页纸张 DOM
+// 生成多页纸张 DOM：页数变化才重建，尺寸/标签/当前页状态每次同步
 function tplRenderPages(scale){
   const stage = $('tp-stage');
   if(!stage) return;
   const pages = tplPages();
-  // 结构变化才重建（页数变化）
   const existing = stage.querySelectorAll('.te-page');
   if(existing.length !== pages.length){
-    stage.innerHTML = pages.map((pg,i)=>{
-      const [w, h] = tplPageSize(pg);
-      const paperName = tplPaperName(w, h);
-      const only = pages.length === 1;
-      return `<div class="te-page" data-idx="${i}">
-        <div class="te-pagelabel" style="width:${(w*scale)}px">
-          <span class="pl-no">第${i+1}页</span>
-          <span class="pl-paper">${paperName}</span>
-          <span class="pl-size">${Math.round(w)} × ${Math.round(h)} mm</span>
-        </div>
-        <div class="tpl-paper" data-idx="${i}" style="width:${(w*scale)}px;height:${(h*scale)}px">
-          <div class="te-grid"></div>
-          <img class="tpl-bg" alt="">
-          <div class="tpl-overlay"></div>
-        </div>
-        <div class="te-pageops">
-          <button class="te-opbtn" title="添加页" onclick="tplAddPageAt(${i})"><svg viewBox="0 0 20 20"><line x1="10" y1="4" x2="10" y2="16"/><line x1="4" y1="10" x2="16" y2="10"/></svg></button>
-          <button class="te-opbtn" title="复制页" onclick="tplCopyPageAt(${i})"><svg viewBox="0 0 20 20"><rect x="6" y="6" width="11" height="11" rx="2"/><path d="M4 13V5a2 2 0 0 1 2-2h8"/></svg></button>
-          <button class="te-opbtn danger" title="删除页" onclick="tplDelPageAt(${i})" ${only?'disabled':''}><svg viewBox="0 0 20 20"><polyline points="3.5 6 16.5 6"/><path d="M6 6V4.2h8V6"/><path d="M5 6l.8 10h8.4L15 6"/></svg></button>
-        </div>
-      </div>`;
-    }).join('');
-  } else {
-    // 更新每页尺寸
-    pages.forEach((pg,i)=>{
-      const [w, h] = tplPageSize(pg);
-      const el = existing[i];
-      const paper = el.querySelector('.tpl-paper');
-      if(paper){ paper.style.width = (w*scale)+'px'; paper.style.height = (h*scale)+'px'; }
-      const pl = el.querySelector('.te-pagelabel');
-      if(pl) pl.style.width = (w*scale)+'px';
-      const ps = el.querySelector('.pl-size');
-      if(ps) ps.textContent = `${Math.round(w)} × ${Math.round(h)} mm`;
-      const pp = el.querySelector('.pl-paper');
-      if(pp) pp.textContent = tplPaperName(w, h);
-    });
+    stage.innerHTML = pages.map((pg,i)=>tplPageHTML(pg,i,pages.length,scale)).join('');
   }
+  pages.forEach((pg,i)=>{
+    const el = stage.querySelector('.te-page[data-idx="'+i+'"]');
+    if(!el) return;
+    const [w,h] = tplPageSize(pg);
+    const paper = el.querySelector('.tpl-paper');
+    if(paper){ paper.style.width=(w*scale)+'px'; paper.style.height=(h*scale)+'px'; }
+    // 网格按真实 mm 缩放：缩小时自动放大格距，避免糊成灰片；PDF 由后端渲染，天然不含网格
+    const grid = el.querySelector('.te-grid');
+    if(grid){
+      let mn = 10;
+      while(mn*scale < 6) mn *= 2;
+      grid.style.setProperty('--g-minor', (mn*scale)+'px');
+      grid.style.setProperty('--g-major', (mn*5*scale)+'px');
+    }
+    const pl = el.querySelector('.te-pagelabel');
+    if(pl) pl.style.width=(w*scale)+'px';
+    const ps = el.querySelector('.pl-size');
+    if(ps) ps.textContent = `${Math.round(w)} × ${Math.round(h)} mm`;
+    const pp = el.querySelector('.pl-paper');
+    if(pp) pp.textContent = tplPaperName(w,h);
+    el.classList.toggle('active', i===TPL_PAGE);
+    el.onclick = ev=>{
+      if(ev.target.closest('.te-pageops') || ev.target.closest('.tpl-field')) return;
+      if(TPL_PAGE !== i){ TPL_PAGE = i; TPL_SEL = null; tplRender(); }
+    };
+  });
+}
+
+// 单页 DOM：纸张 + 网格 + 预览图 + 叠加层 + 右侧竖排页操作
+function tplPageHTML(pg,i,total,scale){
+  const [w,h] = tplPageSize(pg);
+  const only = total === 1;
+  return `<div class="te-page${i===TPL_PAGE?' active':''}" data-idx="${i}">
+    <div class="te-pagelabel" style="width:${w*scale}px">
+      <span class="pl-no">第${i+1}页</span>
+      <span class="pl-paper">${tplPaperName(w,h)}</span>
+      <span class="pl-size">${Math.round(w)} × ${Math.round(h)} mm</span>
+    </div>
+    <div class="tpl-paper" data-idx="${i}" style="width:${w*scale}px;height:${h*scale}px">
+      <div class="te-grid"></div>
+      <img class="tpl-bg" alt="">
+      <div class="tpl-overlay"></div>
+    </div>
+    <div class="te-pageops">
+      <button class="te-opbtn" title="在第${i+1}页后添加一页" onclick="event.stopPropagation();tplAddPageAt(${i})"><svg viewBox="0 0 20 20"><line x1="10" y1="4" x2="10" y2="16"/><line x1="4" y1="10" x2="16" y2="10"/></svg></button>
+      <button class="te-opbtn" title="复制第${i+1}页" onclick="event.stopPropagation();tplCopyPageAt(${i})"><svg viewBox="0 0 20 20"><rect x="6" y="6" width="11" height="11" rx="2"/><path d="M4 13V5a2 2 0 0 1 2-2h8"/></svg></button>
+      <button class="te-opbtn danger" title="删除第${i+1}页" onclick="event.stopPropagation();tplDelPageAt(${i})" ${only?'disabled':''}><svg viewBox="0 0 20 20"><polyline points="3.5 6 16.5 6"/><path d="M6 6V4.2h8V6"/><path d="M5 6l.8 10h8.4L15 6"/></svg></button>
+    </div>
+  </div>`;
 }
 
 function tplPaperName(w, h){
@@ -3271,37 +3458,182 @@ async function tplFetchPreview(tpl, data, page, maxWidth){
   }catch(e){}
 }
 
-// 标尺：以当前页纸张左上角为 0 点，单位 mm
+/* ---------- 通用标尺绘制：设计器与证件排版共用 ----------
+   o: {len, origin, ppu, vertical, thick, majorStep, minorStep, labelStep}
+   origin = 纸张 0 点在标尺画布内的 px；ppu = 每个单位占多少 px */
+function drawRulerAxis(ctx, o){
+  const vertical = !!o.vertical;
+  const thick = o.thick || 22;
+  const len = Math.max(1, o.len|0);
+  const origin = o.origin, ppu = o.ppu;
+  const major = o.majorStep || 1, minor = o.minorStep || 0, labelStep = o.labelStep || major;
+  ctx.clearRect(0, 0, vertical?thick:len, vertical?len:thick);
+  if(!(ppu > 0)) return;
+  const tickMajor = o.tickMajor || '#9aa0a6', tickMinor = o.tickMinor || '#c5c9ce', numColor = o.numColor || '#4b5563';
+
+  // 刻度基线
+  ctx.strokeStyle = '#e2e8f0';
+  ctx.beginPath();
+  if(vertical){ ctx.moveTo(thick-0.5, 0); ctx.lineTo(thick-0.5, len); }
+  else { ctx.moveTo(0, thick-0.5); ctx.lineTo(len, thick-0.5); }
+  ctx.stroke();
+
+  const tick = (u, isMajor)=>{
+    const p = Math.round(origin + u*ppu) + 0.5;
+    if(p < 0 || p > len) return;
+    ctx.strokeStyle = isMajor ? tickMajor : tickMinor;
+    ctx.beginPath();
+    const l = isMajor ? thick*0.55 : thick*0.3;
+    if(vertical){ ctx.moveTo(thick-l, p); ctx.lineTo(thick, p); }
+    else { ctx.moveTo(p, thick-l); ctx.lineTo(p, thick); }
+    ctx.stroke();
+    if(isMajor && Math.abs(u % labelStep) < 1e-6){
+      ctx.fillStyle = numColor;
+      ctx.font = '9px system-ui,-apple-system,"Segoe UI",sans-serif';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      if(vertical){
+        ctx.save(); ctx.translate(thick*0.40, p); ctx.rotate(-Math.PI/2);
+        ctx.fillText(String(u), 0, 0); ctx.restore();
+      } else {
+        ctx.fillText(String(u), p, thick*0.32);
+      }
+    }
+  };
+
+  if(minor > 0 && minor*ppu >= 5){
+    const k0 = Math.floor((0-origin)/(minor*ppu))-1, k1 = Math.ceil((len-origin)/(minor*ppu))+1;
+    for(let k=k0;k<=k1;k++) tick(k*minor, false);
+  }
+  const m0 = Math.floor((0-origin)/(major*ppu))-1, m1 = Math.ceil((len-origin)/(major*ppu))+1;
+  for(let k=m0;k<=m1;k++) tick(k*major, true);
+
+  // 0 点浮标（蓝色）；证件排版用独立 DOM 浮标，可传 mark:false 关闭
+  const p0 = Math.round(origin) + 0.5;
+  if(o.mark !== false && p0 >= 0 && p0 <= len){
+    ctx.strokeStyle = '#2563eb'; ctx.lineWidth = 2;
+    ctx.beginPath();
+    if(vertical){ ctx.moveTo(0, p0); ctx.lineTo(thick, p0); }
+    else { ctx.moveTo(p0, 0); ctx.lineTo(p0, thick); }
+    ctx.stroke(); ctx.lineWidth = 1;
+  }
+}
+
+// 设计器标尺：canvas 绘制，0 点对齐当前页纸张左上角，单位 mm，随缩放/滚动/拖拽联动
 function tplRenderRulers(scale){
-  const hR = $('tp-ruler-h'), vR = $('tp-ruler-v');
-  if(!hR || !vR) return;
-  const pg = tplCurPage();
-  const [w, h] = tplPageSize(pg);
+  const hC = $('tp-ruler-h'), vC = $('tp-ruler-v'), sc = $('tp-scroll');
+  if(!hC || !vC || !sc) return;
+  const areaW = Math.max(1, sc.clientWidth), areaH = Math.max(1, sc.clientHeight);
+  const TH = 22, LW = 24;
+  const dpr = window.devicePixelRatio || 1;
+  const prep = (c, w, h)=>{
+    c.width = Math.max(1, Math.round(w*dpr));
+    c.height = Math.max(1, Math.round(h*dpr));
+    c.style.width = w+'px'; c.style.height = h+'px';
+    const ctx = c.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    return ctx;
+  };
+  const hCtx = prep(hC, areaW, TH), vCtx = prep(vC, LW, areaH);
+
   const paper = document.querySelector('.tpl-paper[data-idx="'+TPL_PAGE+'"]');
-  const stage = $('tp-stage');
-  const sc = stage ? stage.parentElement : null;
-  const offX = paper ? ((paper.offsetLeft||0) - (sc?sc.scrollLeft:0)) : 0;
-  const offY = paper ? ((paper.offsetTop||0) - (sc?sc.scrollTop:0)) : 0;
-  const step = 10;
-  const totalW = Math.ceil(w/step)*step, totalH = Math.ceil(h/step)*step;
-  let hs = '';
-  for(let mm=-Math.floor(offX/scale/step)*step; mm<=totalW; mm+=step){
-    const x = offX + mm*scale;
-    if(x < -30 || x > hR.clientWidth+30) continue;
-    const major = mm % 50 === 0;
-    hs += `<i style="left:${x}px;height:${major?9:5}px"></i>`;
-    if(mm % 20 === 0) hs += `<b style="left:${x}px">${mm}</b>`;
+  let ox = 0, oy = 0;
+  if(paper){
+    const pr = paper.getBoundingClientRect(), sr = sc.getBoundingClientRect();
+    ox = pr.left - sr.left;
+    oy = pr.top - sr.top;
   }
-  hR.innerHTML = hs;
-  let vs = '';
-  for(let mm=-Math.floor(offY/scale/step)*step; mm<=totalH; mm+=step){
-    const y = offY + mm*scale;
-    if(y < -30 || y > vR.clientHeight+30) continue;
-    const major = mm % 50 === 0;
-    vs += `<i style="top:${y}px;width:${major?9:5}px"></i>`;
-    if(mm % 20 === 0) vs += `<b style="top:${y}px;transform:rotate(-90deg) translateX(-50%);transform-origin:left top">${mm}</b>`;
+  const ppu = (scale || TPL_ZOOM/100);
+  // 主刻度取「好看的整数步长」，保证标签间距 ≥44px（避免 10/20/40/80 这种翻倍跳跃）
+  const STEPS = [5, 10, 20, 50, 100, 200, 500];
+  const major = STEPS.find(s=>s*ppu >= 44) || 1000;
+  const minor = major/5*ppu >= 5 ? major/5 : 0;
+
+  drawRulerAxis(hCtx, {len:areaW, origin:ox, ppu, vertical:false, thick:TH, majorStep:major, minorStep:minor});
+  drawRulerAxis(vCtx, {len:areaH, origin:oy, ppu, vertical:true, thick:LW, majorStep:major, minorStep:minor});
+  const corner = $('tp-ruler-corner'); if(corner) corner.textContent = 'mm';
+}
+
+// 顶部页签：切页不再依赖收起的属性面板
+function tplRenderPageTabs(){
+  const box = $('tp-pagetabs');
+  if(!box) return;
+  box.innerHTML = tplPages().map((_,i)=>
+    `<button class="te-pagetab${i===TPL_PAGE?' on':''}" onclick="tplGotoPage(${i})" title="切换到第${i+1}页">${i+1}</button>`
+  ).join('') + `<button class="te-pagetab" onclick="tplAddPage()" title="新增一页">＋</button>`;
+}
+
+// 画布平移：按住空白处拖动整体位移纸张（transform 位移，任意缩放下都能拖）
+let TPL_PAN = null, TPL_PAN_OFF = {x:0, y:0};
+function tplApplyPan(){
+  const st = $('tp-stage');
+  if(st) st.style.transform = `translate(${TPL_PAN_OFF.x}px,${TPL_PAN_OFF.y}px)`;
+  tplRenderRulers(TPL_ZOOM/100);
+}
+function tplResetPan(){ TPL_PAN_OFF = {x:0, y:0}; tplApplyPan(); }
+function tplBindPan(){
+  const sc = $('tp-scroll');
+  if(!sc || sc.dataset.panBound) return;
+  sc.dataset.panBound = '1';
+  sc.classList.add('can-pan');
+  sc.addEventListener('mousedown', e=>{
+    if(e.button !== 0) return;
+    if(e.target.closest('.tpl-field') || e.target.closest('.te-pageops') ||
+       e.target.closest('button') || e.target.closest('input') || e.target.closest('select')) return;
+    TPL_PAN = {x:e.clientX, y:e.clientY, ox:TPL_PAN_OFF.x, oy:TPL_PAN_OFF.y};
+    sc.classList.add('panning');
+    e.preventDefault();
+  });
+  window.addEventListener('mousemove', e=>{
+    if(!TPL_PAN) return;
+    TPL_PAN_OFF = {x: Math.round(TPL_PAN.ox + (e.clientX - TPL_PAN.x)),
+                   y: Math.round(TPL_PAN.oy + (e.clientY - TPL_PAN.y))};
+    tplApplyPan();
+  });
+  window.addEventListener('mouseup', ()=>{
+    if(!TPL_PAN) return;
+    TPL_PAN = null; sc.classList.remove('panning');
+  });
+  sc.addEventListener('scroll', ()=>tplRenderRulers(TPL_ZOOM/100));
+}
+
+// 纸张下拉（顶栏与属性面板共用同一份清单与同一个应用函数）
+function tplSyncPaperSelect(){
+  const sel = $('tp-paper-sel');
+  if(!sel || !TPL_CUR) return;
+  const [w,h] = tplPageSize(tplCurPage());
+  sel.innerHTML = tplPaperOptionsHTML(w,h);
+  const hit = TPL_PAPER_LIST.find(p=>Math.round(p.w)===Math.round(w) && Math.round(p.h)===Math.round(h));
+  sel.value = hit ? hit.n : '__custom';
+}
+
+// 实时换纸：改尺寸 → 约束越界元素 → 立即重绘并请求新尺寸预览
+function tplApplyPaper(name, silent){
+  if(!TPL_CUR || !TPL_PAPERS[name]) return;
+  const [w,h] = TPL_PAPERS[name];
+  const pg = tplCurPage();
+  if(pg.page && Math.round(pg.page.width)===Math.round(w) && Math.round(pg.page.height)===Math.round(h)) return;
+  pg.page = {width:w, height:h};
+  tplClampPage(pg);
+  tplRender();
+  if(!silent) toast('当前页已切换为 ' + (TPL_PAPER_LABELS[name] || (w+'×'+h+'mm')));
+}
+
+// 换纸后把越界元素收回纸内（否则元素会跑到纸外看不见）
+function tplClampPage(pg){
+  const [W,H] = tplPageSize(pg);
+  (pg.fields||[]).forEach(f=>{
+    if((f.width||0) > W-10) f.width = Math.max(5, W-20);
+    const fh = f.height || (f.size||10.5)*25.4/72*1.5;
+    f.x = Math.max(0, Math.min(f.x||0, Math.max(0, W-(f.width||5))));
+    f.y = Math.max(0, Math.min(f.y||0, Math.max(0, H-fh)));
+  });
+  if(pg.table){
+    if((pg.table.width||0) > W-10) pg.table.width = Math.max(20, W-20);
+    pg.table.x = Math.max(0, Math.min(pg.table.x||0, Math.max(0, W-(pg.table.width||20))));
+    pg.table.y = Math.max(0, Math.min(pg.table.y||0, H-5));
+    const sum = (pg.table.columns||[]).reduce((a,c)=>a+(+c.width||0),0);
+    if(sum > pg.table.width) (pg.table.columns||[]).forEach(c=>{ c.width = 0; });
   }
-  vR.innerHTML = vs;
 }
 
 // 叠加层：为每页渲染字段框 + 表格框（可拖拽、可选中）
@@ -3443,25 +3775,152 @@ function tplAddImage(){
   tplRender();
   toast('图片为占位框，实际打印时按字段值贴图');
 }
-function tplAddBarcode(){
+function tplAddBarcode(){ codeGenOpen('barcode'); }
+function tplAddQrcode(){ codeGenOpen('qrcode'); }
+
+/* ---------- 二维码 / 条形码生成器 ----------
+   预览走后端 /api/templates/code-preview（与打印同一个 renderField），
+   不在前端引 JS 码库，避免「预览能扫、打出来扫不出」的双引擎问题。 */
+let CODE_EDIT = null, codePreviewTimer = null, codePreviewSeq = 0;
+const CODE_KIND_LABEL = {qrcode:'二维码', barcode:'条形码'};
+
+function codeGenOpen(kind, index){
   if(!TPL_CUR) return;
   const pg = tplCurPage();
-  const [, h] = tplPageSize(pg);
-  pg.fields = pg.fields || [];
-  pg.fields.push({key:'barcode'+(pg.fields.length+1), label:'条码', default:'', kind:'barcode', x:20, y:h-110, width:60, height:16, size:10, align:'left'});
-  TPL_SEL = {page:TPL_PAGE, type:'field', index:pg.fields.length-1};
-  tplRender();
+  const f = (index!=null && pg.fields[index]) ? pg.fields[index] : null;
+  CODE_EDIT = {index: f ? index : null};
+  const k = f ? (f.kind || kind || 'qrcode') : (kind || 'qrcode');
+  $('tl-code-kind').value = k;
+  $('tl-code-content').value = f ? (f.default || '') : '';
+  $('tl-code-level').value = (f && f.level) ? f.level : 'M';
+  $('tl-code-key').value = f ? (f.key || '') : '';
+  $('tl-code-label').value = f ? (f.label || '') : '';
+  $('tl-code-w').value = Math.round(f ? (f.width || 30) : (k === 'barcode' ? 60 : 30));
+  $('tl-code-h').value = Math.round(f ? (f.height || 30) : (k === 'barcode' ? 16 : 30));
+  $('tl-code-title').textContent = (f ? '编辑' : '新建') + CODE_KIND_LABEL[k] + '生成器';
+  $('tl-code-img').removeAttribute('src');
+  $('tl-code-tip').textContent = '';
+  codeGenKindChange(true);
+  $('tl-code-modal').classList.remove('hidden');
+  codeGenPreviewSoon();
+  setTimeout(()=>$('tl-code-content').focus(), 50);
 }
-function tplAddQrcode(){
+
+function codeGenKindChange(keepSize){
+  const k = $('tl-code-kind').value;
+  $('tl-code-title').textContent = (CODE_EDIT && CODE_EDIT.index!=null ? '编辑' : '新建') + CODE_KIND_LABEL[k] + '生成器';
+  $('tl-code-level-row').style.display = k === 'qrcode' ? '' : 'none';
+  $('tl-code-symb-row').style.display = k === 'barcode' ? '' : 'none';
+  if(!keepSize && (!CODE_EDIT || CODE_EDIT.index == null)){
+    if(k === 'barcode'){ $('tl-code-w').value = 60; $('tl-code-h').value = 16; }
+    else { $('tl-code-w').value = 30; $('tl-code-h').value = 30; }
+  }
+  codeGenPreviewSoon();
+}
+
+function codeGenClose(){ $('tl-code-modal').classList.add('hidden'); CODE_EDIT = null; }
+
+// 内容里的 {字段名} 用示例数据替换后再预览（打印时由后端按真实数据替换）
+function tplResolvePlaceholders(str){
+  if(!str || str.indexOf('{') < 0) return str;
+  const data = tplSampleData();
+  return str.replace(/\{([^{}]+)\}/g, (m,k)=>{
+    const v = data[k];
+    return (v == null || typeof v === 'object') ? m : String(v);
+  });
+}
+
+function codeGenPreviewSoon(){
+  clearTimeout(codePreviewTimer);
+  codePreviewTimer = setTimeout(codeGenPreview, 220);
+}
+
+async function codeGenPreview(){
+  const img = $('tl-code-img'), tip = $('tl-code-tip');
+  const kind = $('tl-code-kind').value;
+  const raw = $('tl-code-content').value.trim();
+  if(!raw){ img.removeAttribute('src'); tip.textContent = '请输入内容'; return; }
+  const content = tplResolvePlaceholders(raw);
+  const w = Math.max(5, +$('tl-code-w').value || 30);
+  const h = Math.max(5, +$('tl-code-h').value || 30);
+  const seq = ++codePreviewSeq;
+  try{
+    const resp = await fetch('/api/templates/code-preview', {method:'POST',
+      headers:{'Content-Type':'application/json','X-Server-Token':getToken()},
+      body: JSON.stringify({kind, content, width:w, height:h, dpi:300})});
+    if(seq !== codePreviewSeq) return;
+    if(!resp.ok){
+      const j = await resp.json().catch(()=>({}));
+      img.removeAttribute('src');
+      tip.textContent = j.error || '生成失败';
+      return;
+    }
+    const blob = await resp.blob();
+    const old = img.src;
+    img.src = URL.createObjectURL(blob);
+    if(old && old.startsWith('blob:')) URL.revokeObjectURL(old);
+    if(kind === 'barcode'){
+      tip.textContent = /^[\x20-\x7E]+$/.test(content) ? 'CODE128 · 可扫描' : '含非 ASCII 字符，打印将退回文本';
+    }else{
+      tip.textContent = '二维码 · ' + content.length + ' 字符';
+    }
+  }catch(e){ tip.textContent = '预览失败：' + e.message; }
+}
+
+// 为新建元素找一块不与现有字段重叠的位置（坐标原点在左下）
+function tplFreeSpot(pg, w, h){
+  const [W, H] = tplPageSize(pg);
+  let x = Math.max(0, Math.min(20, W - w)), y = 20;
+  const hit = (cx, cy)=>(pg.fields||[]).some(f=>{
+    const fw = f.width || 60, fh = f.height || ((f.size||10.5)*25.4/72*1.5);
+    return !(cx + w < (f.x||0) || cx > (f.x||0) + fw || cy + h < (f.y||0) || cy > (f.y||0) + fh);
+  });
+  let guard = 0;
+  while(hit(x, y) && guard++ < 40){
+    y += h + 6;
+    if(y + h > H){ y = 20; x += w + 6; if(x + w > W){ x = Math.max(0, W - w); break; } }
+  }
+  return [x, Math.max(0, Math.min(y, Math.max(0, H - h)))];
+}
+
+function codeGenApply(){
   if(!TPL_CUR) return;
+  const kind = $('tl-code-kind').value;
+  const content = $('tl-code-content').value.trim();
+  if(!content){ toast('请填写码内容','error'); return; }
+  if(kind === 'barcode' && !/^[\x20-\x7E]+$/.test(content)){
+    toast('条形码仅支持数字与字母，请修改内容','error'); return;
+  }
   const pg = tplCurPage();
-  const [, h] = tplPageSize(pg);
   pg.fields = pg.fields || [];
-  pg.fields.push({key:'qrcode'+(pg.fields.length+1), label:'二维码', default:'', kind:'qrcode', x:20, y:h-60, width:30, height:30, size:10, align:'left'});
-  TPL_SEL = {page:TPL_PAGE, type:'field', index:pg.fields.length-1};
+  const [pw, ph] = tplPageSize(pg);
+  const w = Math.max(5, +$('tl-code-w').value || 30);
+  const h = Math.max(5, +$('tl-code-h').value || 30);
+  let idx = (CODE_EDIT && CODE_EDIT.index != null) ? CODE_EDIT.index : -1;
+  let f = idx >= 0 ? pg.fields[idx] : null;
+  if(!f){
+    const n = pg.fields.length + 1;
+    const [fx, fy] = tplFreeSpot(pg, w, h);
+    f = {key: (kind === 'barcode' ? 'barcode' : 'qrcode') + n,
+         x: fx, y: fy, size: 10, align: 'left'};
+    pg.fields.push(f);
+    idx = pg.fields.length - 1;
+  }
+  f.kind = kind;
+  f.default = content;
+  f.width = w; f.height = h;
+  const key = $('tl-code-key').value.trim();
+  if(key) f.key = key;
+  f.label = $('tl-code-label').value.trim() || CODE_KIND_LABEL[kind];
+  if(kind === 'qrcode') f.level = $('tl-code-level').value; else delete f.level;
+  tplClampPage(pg);
+  $('tl-code-modal').classList.add('hidden');
+  CODE_EDIT = null;
+  TPL_SEL = {page: TPL_PAGE, type: 'field', index: idx};
   tplRender();
-  toast('已添加二维码，字段值即二维码内容');
+  toast('已' + (kind === 'barcode' ? '更新条形码' : '更新二维码') + '：' + content);
 }
+
 function tplAddPagenum(){
   if(!TPL_CUR) return;
   const pg = tplCurPage();
@@ -3585,9 +4044,10 @@ function tplRenderProp(){
         <button class="mini-btn" onclick="tplGotoPage(TPL_PAGE+1)">›</button>
       </div></div>
     <div class="tpl-frow"><label>纸张</label>
-      <select onchange="tplPaperChange(this.value)">
-        ${Object.keys(TPL_PAPERS).map(k=>`<option value="${k}" ${(TPL_PAPERS[k][0]===pw&&TPL_PAPERS[k][1]===ph)?'selected':''}>${k} ${TPL_PAPERS[k][0]}×${TPL_PAPERS[k][1]}mm</option>`).join('')}
+      <select onchange="tplApplyPaper(this.value)">
+        ${tplPaperOptionsHTML(pw, ph)}
       </select></div>
+    <div class="tpl-frow"><label></label><button class="mini-btn" onclick="tplApplyPaperAll()" title="把当前页尺寸应用到所有页">应用到全部页</button></div>
     <div class="tpl-frow"><label>宽 mm</label><input type="number" value="${pw}" oninput="tplSizeChange(this, 'w')"></div>
     <div class="tpl-frow"><label>高 mm</label><input type="number" value="${ph}" oninput="tplSizeChange(this, 'h')"></div>
     <div class="tpl-fontwarn hidden" id="tpl-fontwarn"></div>`;
@@ -3603,6 +4063,7 @@ function tplRenderProp(){
       <div class="tpl-frow"><label>字段名</label><input type="text" value="${escAttr(f.key||'')}" oninput="tplSet('key', this.value)"></div>
       <div class="tpl-frow"><label>显示名</label><input type="text" value="${escAttr(f.label||'')}" oninput="tplSet('label', this.value)"></div>
       <div class="tpl-frow"><label>默认值</label><input type="text" value="${escAttr(f.default||'')}" oninput="tplSet('default', this.value)"></div>
+      ${(f.kind==='qrcode'||f.kind==='barcode') ? `<div class="tpl-frow"><label></label><button class="mini-btn" onclick="codeGenOpen('${f.kind}', ${TPL_SEL.index})">编辑码内容 / 尺寸</button></div>` : ''}
       <div class="tpl-frow"><label>对齐</label>
         <div class="seg2">
           ${[['left','左'],['center','中'],['right','右']].map(([v,t])=>`<button class="${(f.align||'left')===v?'on':''}" onclick="tplSet('align','${v}')">${t}</button>`).join('')}
@@ -3669,24 +4130,26 @@ function tplMeta(v){
   $('tp-name-label').textContent = v || '未命名模板';
 }
 
-function tplPaperChange(k){
-  if(!TPL_PAPERS[k]) return;
-  tplCurPage().page = {width:TPL_PAPERS[k][0], height:TPL_PAPERS[k][1]};
-  $('tp-paper-label').textContent = k;
-  $('tp-size-label').textContent = `${TPL_PAPERS[k][0]} × ${TPL_PAPERS[k][1]} mm`;
-  tplRender();
-}
+// 兼容旧入口：统一走 tplApplyPaper（实时换纸 + clamp + 重绘）
+function tplPaperChange(k){ tplApplyPaper(k); }
 
 function tplSizeChange(el, which){
   if(!TPL_CUR) return;
   const pg = tplCurPage();
-  const w = which==='w' ? (+el.value||210) : pg.page.width;
-  const h = which==='h' ? (+el.value||297) : pg.page.height;
+  const w = which==='w' ? Math.max(20, +el.value||210) : pg.page.width;
+  const h = which==='h' ? Math.max(20, +el.value||297) : pg.page.height;
   pg.page = {width:w, height:h};
-  const hit = Object.keys(TPL_PAPERS).find(k=>TPL_PAPERS[k][0]===w && TPL_PAPERS[k][1]===h) || '自定义';
-  $('tp-paper-label').textContent = hit;
-  $('tp-size-label').textContent = `${Math.round(w)} × ${Math.round(h)} mm`;
+  tplClampPage(pg);
   tplRender();
+}
+
+// 把当前页纸张规格应用到所有页
+function tplApplyPaperAll(){
+  if(!TPL_CUR) return;
+  const [w,h] = tplPageSize(tplCurPage());
+  tplPages().forEach(pg=>{ pg.page = {width:w, height:h}; tplClampPage(pg); });
+  tplRender();
+  toast(`已把 ${Math.round(w)}×${Math.round(h)}mm 应用到全部 ${tplPages().length} 页`);
 }
 
 function tplGotoPage(i){
@@ -3695,6 +4158,8 @@ function tplGotoPage(i){
   TPL_PAGE = i;
   TPL_SEL = null;
   tplRender();
+  const el = document.querySelector('.te-page[data-idx="'+i+'"]');
+  if(el && el.scrollIntoView) el.scrollIntoView({block:'nearest', inline:'nearest'});
 }
 
 function tplShowSample(on){
@@ -3825,13 +4290,6 @@ async function tplSave(silent){
   return r.data;
 }
 
-async function tplPrintCurrent(){
-  if(!TPL_CUR) return;
-  const saved = await tplSave(true);
-  if(!saved) return;
-  await tplDoPrint(saved, TPL_SAMPLE?tplSampleData():{});
-}
-
 async function tplDoPrint(tpl, data, opt){
   if(TPL_BUSY) return;
   opt = opt || {};
@@ -3839,7 +4297,7 @@ async function tplDoPrint(tpl, data, opt){
   toast('正在发送模板打印…');
   try{
     const r = await api('/api/templates/print', {method:'POST', headers:{'Content-Type':'application/json'},
-      body: JSON.stringify({template: tpl, data, copies: opt.copies || +($('tpl-copies')?.value||1), printer: opt.printer || $('tpl-printer')?.value||'', dpi: +($('tpl-dpi')?.value||200), paper: opt.paper||''})});
+      body: JSON.stringify({template: tpl, data, copies: opt.copies || 1, printer: opt.printer || '', dpi: opt.dpi || 200, paper: opt.paper || ''})});
     if(!r || r.code!==0){ toast('打印失败：'+((r&&r.error)||''),'error'); }
     else { beep(); toast('已发送打印：'+r.data.filename, 'success'); }
   }catch(e){ toast('打印失败：'+e.message,'error'); }
@@ -5482,42 +5940,12 @@ function ipDrawRulers(L){
   // 纸张原点在标尺 canvas 内的坐标（panX/panY 已相对 paper-area，标尺 canvas 从 view 的 LW/TH 起始）
   const ox=ip.panX, oy=ip.panY;
 
-  // 标尺颜色与画布一致，刻度用灰色，数字深灰
-  const tickMajor='#9aa0a6', tickMinor='#c5c9ce', numColor='#4b5563';
-
-  const tctx=t.getContext('2d');
-  tctx.clearRect(0,0,t.width,t.height);
-
-  // 顶部标尺：数字在上（0~13px），刻度在下（16~26px）
-  const uStart=Math.floor((0-ox)/ppu)-1, uEnd=Math.ceil((t.width-ox)/ppu)+1;
-  for(let u=uStart; u<=uEnd; u++){
-    const x=Math.round(ox+u*ppu)+0.5;
-    if(x<0||x>t.width)continue;
-    tctx.strokeStyle=tickMajor;
-    tctx.beginPath(); tctx.moveTo(x,16); tctx.lineTo(x,TH); tctx.stroke();
-    if(ppu>=14){
-      const hx=Math.round(ox+(u+0.5)*ppu)+0.5;
-      if(hx>0&&hx<t.width){ tctx.strokeStyle=tickMinor; tctx.beginPath(); tctx.moveTo(hx,21); tctx.lineTo(hx,TH); tctx.stroke(); }
-    }
-    tctx.fillStyle=numColor; tctx.font='9px sans-serif'; tctx.textAlign='center';
-    tctx.fillText(u+'', x, 12);
-  }
-
-  // 左侧标尺：数字在左（~10px），刻度在右（16~32px）
-  const lctx=l.getContext('2d');
-  lctx.clearRect(0,0,l.width,l.height);
-  for(let u=uStart; u<=uEnd; u++){
-    const y=Math.round(oy+u*ppu)+0.5;
-    if(y<0||y>l.height)continue;
-    lctx.strokeStyle=tickMajor;
-    lctx.beginPath(); lctx.moveTo(16,y); lctx.lineTo(LW,y); lctx.stroke();
-    if(ppu>=14){
-      const hy=Math.round(oy+(u+0.5)*ppu)+0.5;
-      if(hy>0&&hy<l.height){ lctx.strokeStyle=tickMinor; lctx.beginPath(); lctx.moveTo(21,hy); lctx.lineTo(LW,hy); lctx.stroke(); }
-    }
-    lctx.fillStyle=numColor; lctx.font='9px sans-serif'; lctx.textAlign='center';
-    lctx.save(); lctx.translate(9,y); lctx.rotate(-Math.PI/2); lctx.fillText(u+'',0,0); lctx.restore();
-  }
+  // 复用统一标尺绘制（与模板设计器同一份实现，仅状态来源不同）
+  const minor = ppu >= 14 ? 0.5 : 0;
+  drawRulerAxis(t.getContext('2d'), {len:t.width, origin:ox, ppu, vertical:false, thick:TH,
+    majorStep:1, minorStep:minor, labelStep:1, mark:false});
+  drawRulerAxis(l.getContext('2d'), {len:l.height, origin:oy, ppu, vertical:true, thick:LW,
+    majorStep:1, minorStep:minor, labelStep:1, mark:false});
 
   // 蓝色浮标：对齐纸张左上角（0 刻度位置，相对 view 需加标尺占位偏移）
   markH.style.display='block'; markV.style.display='block';

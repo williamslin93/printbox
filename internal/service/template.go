@@ -238,6 +238,18 @@ type TemplateRecordInput struct {
 	TemplateID string         `json:"template_id"`
 	Title      string         `json:"title"`
 	Data       map[string]any `json:"data"`
+	Copies     int            `json:"copies"` // 默认打印份数，未填按 1
+}
+
+// ClampCopies 把份数收敛到 1~99，避免 0 份或超大值。
+func ClampCopies(n int) int {
+	if n <= 0 {
+		return 1
+	}
+	if n > 99 {
+		return 99
+	}
+	return n
 }
 
 // TemplateRecordList 列出某模板的记录（templateID 为空列出全部）。
@@ -265,7 +277,7 @@ func (s *Service) SaveTemplateRecord(in TemplateRecordInput) (*store.TemplateRec
 	if _, err := s.GetTemplate(in.TemplateID); err != nil {
 		return nil, err
 	}
-	rec := &store.TemplateRecord{ID: in.ID, TemplateID: in.TemplateID, Title: strings.TrimSpace(in.Title), Data: in.Data}
+	rec := &store.TemplateRecord{ID: in.ID, TemplateID: in.TemplateID, Title: strings.TrimSpace(in.Title), Data: in.Data, Copies: ClampCopies(in.Copies)}
 	if rec.ID == "" {
 		rec.ID = "rec_" + uuid.NewString()[:8]
 	}
@@ -364,10 +376,15 @@ func (s *Service) PrintTemplateRecords(req TemplateRecordPrintRequest) (*Templat
 			res.Errors = append(res.Errors, err.Error())
 			continue
 		}
+		// 份数语义：请求里显式给了就用请求值，否则用该条数据的默认份数。
+		copies := req.Copies
+		if copies <= 0 {
+			copies = rec.Copies
+		}
 		r, err := s.TemplatePrint(TemplatePrintRequest{
 			TemplateID: rec.TemplateID,
 			Data:       rec.Data,
-			Copies:     req.Copies,
+			Copies:     ClampCopies(copies),
 			Printer:    req.Printer,
 			DPI:        req.DPI,
 		})
@@ -420,7 +437,7 @@ func (s *Service) ExportTemplates(ids []string, withRecords bool) (*TemplatePack
 			}
 			for _, r := range recs {
 				pkg.Records = append(pkg.Records, TemplateRecordInput{
-					TemplateID: t.ID, Title: r.Title, Data: r.Data,
+					TemplateID: t.ID, Title: r.Title, Data: r.Data, Copies: r.Copies,
 				})
 			}
 		}

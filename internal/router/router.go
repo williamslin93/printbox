@@ -520,6 +520,31 @@ func New(cfg *config.Config, svc *service.Service) *gin.Engine {
 		}
 		c.Data(http.StatusOK, "image/jpeg", img)
 	})
+	// 二维码 / 条码生成器预览：与打印同一渲染链路（BuildCodeImage → renderField），
+	// 前端不另引 JS 码库，避免「预览能扫、打出来扫不出」。
+	adminGroup.POST("/api/templates/code-preview", func(c *gin.Context) {
+		var req struct {
+			Kind    string  `json:"kind"`
+			Content string  `json:"content"`
+			Width   float64 `json:"width"`
+			Height  float64 `json:"height"`
+			DPI     float64 `json:"dpi"`
+		}
+		if err := c.ShouldBindJSON(&req); err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "参数错误"})
+			return
+		}
+		if strings.TrimSpace(req.Content) == "" {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "内容不能为空"})
+			return
+		}
+		img, err := pdf.BuildCodeImage(req.Kind, req.Content, req.Width, req.Height, req.DPI)
+		if err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+			return
+		}
+		c.Data(http.StatusOK, "image/jpeg", img)
+	})
 	// 模板导出 PDF（返回 PDF 附件，供预览弹窗「导出 PDF」）
 	adminGroup.POST("/api/templates/export-pdf", func(c *gin.Context) {
 		var req struct {

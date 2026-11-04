@@ -3,6 +3,7 @@ package pdf
 import (
 	"fmt"
 	"regexp"
+	"strconv"
 	"strings"
 
 	"github.com/skip2/go-qrcode"
@@ -46,13 +47,14 @@ type TplField struct {
 	Key     string  `json:"key"`
 	Label   string  `json:"label"`
 	Default string  `json:"default"`
-	X       float64 `json:"x"`               // mm
-	Y       float64 `json:"y"`               // mm（基线，左下原点）
-	Width   float64 `json:"width"`           // mm，对齐区域宽度
+	X       float64 `json:"x"`                // mm
+	Y       float64 `json:"y"`                // mm（基线，左下原点）
+	Width   float64 `json:"width"`            // mm，对齐区域宽度
 	Height  float64 `json:"height,omitempty"` // mm，图形/二维码高度
-	Size    float64 `json:"size"`            // pt
-	Align   string  `json:"align"`           // left/center/right
-	Kind    string  `json:"kind,omitempty"`  // text/rect/ellipse/line/image/barcode/qrcode/pagenum
+	Size    float64 `json:"size"`             // pt
+	Align   string  `json:"align"`            // left/center/right
+	Kind    string  `json:"kind,omitempty"`   // text/rect/ellipse/line/image/barcode/qrcode/pagenum
+	Level   string  `json:"level,omitempty"`  // qrcode 纠错等级 L/M/Q/H（空=M）
 }
 
 // TplTable 表格区域（Y 为表格顶边，向下生长）。
@@ -82,22 +84,39 @@ type TemplatePage struct {
 type Template struct {
 	ID        string         `json:"id"`
 	Name      string         `json:"name"`
-	Page      TplPage        `json:"page,omitempty"`   // 兼容旧：首页尺寸
-	Fields    []TplField     `json:"fields,omitempty"` // 兼容旧：首页字段
-	Table     *TplTable      `json:"table,omitempty"`  // 兼容旧：首页表格
-	Pages     []TemplatePage `json:"pages,omitempty"`  // 多页
+	Page      TplPage        `json:"page,omitempty"`       // 兼容旧：首页尺寸
+	Fields    []TplField     `json:"fields,omitempty"`     // 兼容旧：首页字段
+	Table     *TplTable      `json:"table,omitempty"`      // 兼容旧：首页表格
+	Pages     []TemplatePage `json:"pages,omitempty"`      // 多页
 	UpdatedAt int64          `json:"updated_at,omitempty"` // 毫秒时间戳，由 service 层维护
 }
 
 // PaperSizeMM 常见纸张尺寸（mm）。
+//
+// 与前端 admin.html 的 TPL_PAPER_LIST 是同一份规格表的两端实现，
+// 由 paper_test.go 解析前端清单逐项比对，防止两边漂移。
+// 支持三类写法：标准/照片/小票固定名称，以及 "241x140" 这样的「宽x高」直写。
 func PaperSizeMM(paper string) (float64, float64) {
-	switch strings.ToUpper(strings.TrimSpace(paper)) {
+	p := strings.ToUpper(strings.TrimSpace(paper))
+	switch p {
+	case "A4":
+		return 210, 297
 	case "A3":
 		return 297, 420
 	case "A5":
 		return 148, 210
-	case "80MM":
-		return 80, 200 // 80mm 热敏小票，单页默认 200mm（可按需调整）
+	case "B4":
+		return 250, 353
+	case "B5":
+		return 176, 250
+	case "LETTER":
+		return 216, 279
+	case "LEGAL":
+		return 216, 356
+	case "80MM", "80MM小票":
+		return 80, 200 // 80mm 热敏小票，单页默认 200mm（长度可改）
+	case "58MM", "58MM小票":
+		return 58, 200
 	case "4寸":
 		return 76, 102
 	case "5寸", "5R":
@@ -110,9 +129,16 @@ func PaperSizeMM(paper string) (float64, float64) {
 		return 152, 203
 	case "10寸", "10R":
 		return 203, 254
-	default: // A4
-		return 210, 297
 	}
+	// 「宽x高」直写（如 241x140 / 100x150）
+	if i := strings.IndexAny(p, "X×"); i > 0 {
+		w, errW := strconv.ParseFloat(strings.TrimSpace(p[:i]), 64)
+		h, errH := strconv.ParseFloat(strings.TrimSpace(p[i+1:]), 64)
+		if errW == nil && errH == nil && w > 0 && h > 0 {
+			return w, h
+		}
+	}
+	return 210, 297 // 兜底 A4
 }
 
 // DefaultTemplate 生成指定纸张的初始模板（含标题/日期/明细表格骨架）。
@@ -238,6 +264,30 @@ func BuildTemplatePreviewJPEG(tpl *Template, data map[string]any, maxWidth, page
 	return BuildMaskJPEG(c.Width(), c.Height(), c.Bits())
 }
 
+// BuildCodeImage 渲染单个二维码/条码字段为 JPEG，供设计器「码生成器」实时预览。
+//
+// 关键点：预览必须与打印同源。前端另用 JS 库画码会出现「预览能扫、打出来扫不出」，
+// 因此生成器预览统一走后端这条渲染链路（与 BuildTemplatePDF 同一个 renderField）。
+func BuildCodeImage(kind, content string, wMM, hMM float64, dpi float64) ([]byte, error) {
+	if content == "" {
+		return nil, fmt.Errorf("内容为空")
+	}
+	if wMM <= 0 {
+		wMM = 30
+	}
+	if hMM <= 0 {
+		hMM = 30
+	}
+	if dpi <= 0 {
+		dpi = 300
+	}
+	c := NewCanvas(wMM, hMM, dpi)
+	pg := &TemplatePage{Page: TplPage{Width: wMM, Height: hMM}}
+	f := TplField{Key: "__code", X: 0, Y: 0, Width: wMM, Height: hMM, Size: 10, Kind: strings.ToLower(kind)}
+	c.renderField(&f, pg, map[string]any{"__code": content}, 1, 1)
+	return BuildMaskJPEG(c.Width(), c.Height(), c.Bits())
+}
+
 // renderTemplatePage 在栅格画布上绘制单页内容（pt 坐标，左上原点）。
 func (c *Canvas) renderTemplatePage(pg *TemplatePage, data map[string]any, pageNo, pageTotal int) {
 	hPt := MMToPt(pg.Page.Height)
@@ -288,7 +338,7 @@ func (c *Canvas) renderField(f *TplField, pg *TemplatePage, data map[string]any,
 		if content == "" {
 			content = "https://printbox.local"
 		}
-		if qr, err := qrcode.New(content, qrcode.Medium); err == nil {
+		if qr, err := qrcode.New(content, qrRecoveryLevel(f.Level)); err == nil {
 			c.DrawImageMask(qr.Image(256), MMToPt(x), MMToPt(y-h), MMToPt(f.Width), MMToPt(h))
 		}
 		return
@@ -296,12 +346,43 @@ func (c *Canvas) renderField(f *TplField, pg *TemplatePage, data map[string]any,
 		text := renderPageNum(f, pageNo, pageTotal)
 		c.drawFieldText(f, pg, text)
 		return
+	case "barcode":
+		// 条码按 CODE128 真实绘制；内容不可编码时退回文本，避免整页空白。
+		content := renderFieldValue(*f, data)
+		if content == "" {
+			return
+		}
+		bw := f.Width
+		if bw <= 0 {
+			bw = 60
+		}
+		img, err := Code128Image(content, int(MMToPt(bw)*c.scale), int(MMToPt(h)*c.scale))
+		if err != nil {
+			c.drawFieldText(f, pg, content)
+			return
+		}
+		c.DrawImageMask(img, MMToPt(x), MMToPt(y-h), MMToPt(bw), MMToPt(h))
+		return
 	default: // text / image / barcode 等统一按文本渲染（image/barcode 有值时画文字占位）
 		text := renderFieldValue(*f, data)
 		if text == "" {
 			return
 		}
 		c.drawFieldText(f, pg, text)
+	}
+}
+
+// qrRecoveryLevel 把 L/M/Q/H 映射到 go-qrcode 的纠错等级（未知值按 M）。
+func qrRecoveryLevel(level string) qrcode.RecoveryLevel {
+	switch strings.ToUpper(strings.TrimSpace(level)) {
+	case "L":
+		return qrcode.Low
+	case "Q":
+		return qrcode.High
+	case "H":
+		return qrcode.Highest
+	default:
+		return qrcode.Medium
 	}
 }
 

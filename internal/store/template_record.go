@@ -15,11 +15,12 @@ type TemplateRecord struct {
 	TemplateID string         `json:"template_id"`
 	Title      string         `json:"title"`      // 列表展示用标题，空则取第一条字段值
 	Data       map[string]any `json:"data"`       // 字段 + rows 的原始数据
+	Copies     int            `json:"copies"`     // 该条数据的默认打印份数（1~99）
 	CreatedAt  int64          `json:"created_at"` // 秒
 	UpdatedAt  int64          `json:"updated_at"` // 秒
 }
 
-const templateRecordCols = `id,template_id,title,data,created_at,updated_at`
+const templateRecordCols = `id,template_id,title,data,copies,created_at,updated_at`
 
 // ListTemplateRecords 按更新时间倒序列出某模板的记录（templateID 为空则列出全部）。
 func (s *Store) ListTemplateRecords(templateID string) ([]*TemplateRecord, error) {
@@ -64,10 +65,10 @@ func (s *Store) SaveTemplateRecord(r *TemplateRecord) error {
 	}
 	r.UpdatedAt = now
 	_, err := s.db.Exec(`INSERT INTO template_records (`+templateRecordCols+`)
-		VALUES (?,?,?,?,?,?)
+		VALUES (?,?,?,?,?,?,?)
 		ON CONFLICT(id) DO UPDATE SET template_id=excluded.template_id,title=excluded.title,
-			data=excluded.data,updated_at=excluded.updated_at`,
-		r.ID, r.TemplateID, r.Title, jsonString(r.Data), r.CreatedAt, r.UpdatedAt)
+			data=excluded.data,copies=excluded.copies,updated_at=excluded.updated_at`,
+		r.ID, r.TemplateID, r.Title, jsonString(r.Data), r.Copies, r.CreatedAt, r.UpdatedAt)
 	return err
 }
 
@@ -104,8 +105,11 @@ func (s *Store) CountTemplateRecords(templateID string) (int, error) {
 func scanTemplateRecord(row interface{ Scan(...any) error }) (*TemplateRecord, error) {
 	r := &TemplateRecord{}
 	var raw string
-	if err := row.Scan(&r.ID, &r.TemplateID, &r.Title, &raw, &r.CreatedAt, &r.UpdatedAt); err != nil {
+	if err := row.Scan(&r.ID, &r.TemplateID, &r.Title, &raw, &r.Copies, &r.CreatedAt, &r.UpdatedAt); err != nil {
 		return nil, err
+	}
+	if r.Copies <= 0 {
+		r.Copies = 1
 	}
 	if raw != "" {
 		_ = json.Unmarshal([]byte(raw), &r.Data)
