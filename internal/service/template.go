@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"sort"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -97,26 +98,11 @@ func (s *Service) DeleteTemplate(id string) error {
 	if !found {
 		return fmt.Errorf("模板不存在：%s", id)
 	}
-	return s.store.SetJSONSetting("templates", out)
-}
-
-// CreatePresetTemplates 首次使用时生成常用纸张的初始模板（幂等）。
-func (s *Service) CreatePresetTemplates() ([]*pdf.Template, error) {
-	list, err := s.TemplateList()
-	if err != nil {
-		return nil, err
+	if err := s.store.SetJSONSetting("templates", out); err != nil {
+		return err
 	}
-	if len(list) > 0 {
-		return list, nil
-	}
-	for _, paper := range []string{"A4", "6寸"} {
-		t := pdf.DefaultTemplate(paper)
-		t.UpdatedAt = time.Now().UnixMilli()
-		if _, err := s.SaveTemplate(t); err != nil {
-			return nil, err
-		}
-	}
-	return s.TemplateList()
+	// 级联删除该模板下的打印数据，避免留下孤儿记录
+	return s.store.DeleteTemplateRecordsByTemplate(id)
 }
 
 // TemplatePrintRequest 模板打印请求。
@@ -239,4 +225,280 @@ func TemplateFontInfo() map[string]any {
 		}
 	}
 	return info
+}
+
+// ================= 模板打印数据（记录） =================
+//
+// 一个模板 = 一套版式；一条记录 = 一份要打印的业务数据（如一张销售单）。
+// 记录支持增删改查、批量删除、批量打印。
+
+// TemplateRecordInput 新增/更新记录的入参。
+type TemplateRecordInput struct {
+	ID         string         `json:"id"`
+	TemplateID string         `json:"template_id"`
+	Title      string         `json:"title"`
+	Data       map[string]any `json:"data"`
+}
+
+// TemplateRecordList 列出某模板的记录（templateID 为空列出全部）。
+func (s *Service) TemplateRecordList(templateID string) ([]*store.TemplateRecord, error) {
+	return s.store.ListTemplateRecords(templateID)
+}
+
+// GetTemplateRecord 按 ID 取记录。
+func (s *Service) GetTemplateRecord(id string) (*store.TemplateRecord, error) {
+	r, err := s.store.GetTemplateRecord(id)
+	if err != nil {
+		return nil, err
+	}
+	if r == nil {
+		return nil, fmt.Errorf("打印数据不存在：%s", id)
+	}
+	return r, nil
+}
+
+// SaveTemplateRecord 新建/更新记录。Title 为空时按数据自动生成。
+func (s *Service) SaveTemplateRecord(in TemplateRecordInput) (*store.TemplateRecord, error) {
+	if in.TemplateID == "" {
+		return nil, fmt.Errorf("请先选择模板")
+	}
+	if _, err := s.GetTemplate(in.TemplateID); err != nil {
+		return nil, err
+	}
+	rec := &store.TemplateRecord{ID: in.ID, TemplateID: in.TemplateID, Title: strings.TrimSpace(in.Title), Data: in.Data}
+	if rec.ID == "" {
+		rec.ID = "rec_" + uuid.NewString()[:8]
+	}
+	if rec.Data == nil {
+		rec.Data = map[string]any{}
+	}
+	if rec.Title == "" {
+		rec.Title = recordAutoTitle(rec.Data)
+	}
+	if err := s.store.SaveTemplateRecord(rec); err != nil {
+		return nil, err
+	}
+	return rec, nil
+}
+
+// recordAutoTitle 自动生成记录标题：优先 title/name 字段，其次首个非空字段值。
+func recordAutoTitle(data map[string]any) string {
+	for _, k := range []string{"title", "name", "code", "order_no", "order_id"} {
+		if v, ok := data[k]; ok && v != nil && fmt.Sprint(v) != "" {
+			return fmt.Sprint(v)
+		}
+	}
+	// 兜底：跳过日期/时间与明细行，按字母序取第一个有值的普通字段
+	skip := map[string]bool{"rows": true, "date": true, "time": true, "datetime": true, "created_at": true}
+	keys := make([]string, 0, len(data))
+	for k, v := range data {
+		if skip[k] || v == nil || fmt.Sprint(v) == "" {
+			continue
+		}
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	for _, k := range keys {
+		return fmt.Sprint(data[k])
+	}
+	return "未命名数据"
+}
+
+// DeleteTemplateRecord 删除单条记录。
+func (s *Service) DeleteTemplateRecord(id string) error {
+	return s.store.DeleteTemplateRecord(id)
+}
+
+// DeleteTemplateRecords 批量删除记录。
+func (s *Service) DeleteTemplateRecords(ids []string) error {
+	if len(ids) == 0 {
+		return fmt.Errorf("请选择要删除的数据")
+	}
+	return s.store.DeleteTemplateRecords(ids)
+}
+
+// TemplateRecordCount 返回各模板的记录数（key 为模板 ID）。
+func (s *Service) TemplateRecordCount() (map[string]int, error) {
+	out := map[string]int{}
+	list, err := s.TemplateList()
+	if err != nil {
+		return out, err
+	}
+	for _, t := range list {
+		n, err := s.store.CountTemplateRecords(t.ID)
+		if err != nil {
+			return out, err
+		}
+		out[t.ID] = n
+	}
+	return out, nil
+}
+
+// TemplateRecordPrintRequest 批量打印记录。
+type TemplateRecordPrintRequest struct {
+	IDs     []string `json:"ids"`
+	Copies  int      `json:"copies"`
+	Printer string   `json:"printer"`
+	DPI     float64  `json:"dpi"`
+}
+
+// TemplateRecordPrintResult 批量打印结果。
+type TemplateRecordPrintResult struct {
+	Total   int      `json:"total"`
+	Success int      `json:"success"`
+	Failed  int      `json:"failed"`
+	Jobs    []string `json:"jobs"`
+	Errors  []string `json:"errors,omitempty"`
+}
+
+// PrintTemplateRecords 按记录批量打印：逐条套用所属模板渲染并发送。
+func (s *Service) PrintTemplateRecords(req TemplateRecordPrintRequest) (*TemplateRecordPrintResult, error) {
+	if len(req.IDs) == 0 {
+		return nil, fmt.Errorf("请选择要打印的数据")
+	}
+	res := &TemplateRecordPrintResult{Total: len(req.IDs)}
+	for _, id := range req.IDs {
+		rec, err := s.GetTemplateRecord(id)
+		if err != nil {
+			res.Failed++
+			res.Errors = append(res.Errors, err.Error())
+			continue
+		}
+		r, err := s.TemplatePrint(TemplatePrintRequest{
+			TemplateID: rec.TemplateID,
+			Data:       rec.Data,
+			Copies:     req.Copies,
+			Printer:    req.Printer,
+			DPI:        req.DPI,
+		})
+		if err != nil {
+			res.Failed++
+			res.Errors = append(res.Errors, rec.Title+"："+err.Error())
+			continue
+		}
+		res.Success++
+		res.Jobs = append(res.Jobs, r.JobID)
+	}
+	return res, nil
+}
+
+// ================= 模板导入 / 导出 =================
+
+// TemplatePackage 模板导出包（单个或批量）。
+type TemplatePackage struct {
+	Version   int                   `json:"version"`
+	Exported  int64                 `json:"exported_at"`
+	App       string                `json:"app"`
+	Templates []*pdf.Template       `json:"templates"`
+	Records   []TemplateRecordInput `json:"records,omitempty"`
+}
+
+// ExportTemplates 导出模板（ids 为空导出全部），可选连带打印数据。
+func (s *Service) ExportTemplates(ids []string, withRecords bool) (*TemplatePackage, error) {
+	list, err := s.TemplateList()
+	if err != nil {
+		return nil, err
+	}
+	pkg := &TemplatePackage{Version: 1, Exported: time.Now().Unix(), App: "printbox"}
+	pick := map[string]bool{}
+	for _, id := range ids {
+		pick[id] = true
+	}
+	for _, t := range list {
+		if len(pick) == 0 || pick[t.ID] {
+			pkg.Templates = append(pkg.Templates, t)
+		}
+	}
+	if len(pkg.Templates) == 0 {
+		return nil, fmt.Errorf("没有可导出的模板")
+	}
+	if withRecords {
+		for _, t := range pkg.Templates {
+			recs, err := s.store.ListTemplateRecords(t.ID)
+			if err != nil {
+				return nil, err
+			}
+			for _, r := range recs {
+				pkg.Records = append(pkg.Records, TemplateRecordInput{
+					TemplateID: t.ID, Title: r.Title, Data: r.Data,
+				})
+			}
+		}
+	}
+	return pkg, nil
+}
+
+// ImportTemplates 导入模板包：ID 冲突时生成新 ID（不覆盖已有模板），
+// 记录按「导出时的模板 ID → 新模板 ID」映射后写入。
+func (s *Service) ImportTemplates(pkg *TemplatePackage, rename bool) ([]*pdf.Template, error) {
+	if pkg == nil || len(pkg.Templates) == 0 {
+		return nil, fmt.Errorf("文件中没有模板")
+	}
+	existing, err := s.TemplateList()
+	if err != nil {
+		return nil, err
+	}
+	used := map[string]bool{}
+	usedName := map[string]bool{}
+	for _, t := range existing {
+		used[t.ID] = true
+		usedName[t.Name] = true
+	}
+	idMap := map[string]string{}
+	var out []*pdf.Template
+	for _, t := range pkg.Templates {
+		old := t.ID
+		if old == "" || used[old] {
+			t.ID = "tpl_" + uuid.NewString()[:8]
+		}
+		used[t.ID] = true
+		if rename && usedName[t.Name] {
+			t.Name = uniqueName(t.Name, usedName)
+		}
+		usedName[t.Name] = true
+		if old != "" {
+			idMap[old] = t.ID
+		}
+		t.UpdatedAt = 0
+		saved, err := s.SaveTemplate(t)
+		if err != nil {
+			return out, err
+		}
+		out = append(out, saved)
+	}
+	for _, r := range pkg.Records {
+		tid := r.TemplateID
+		if v, ok := idMap[tid]; ok {
+			tid = v
+		}
+		if tid == "" {
+			continue
+		}
+		if _, err := s.GetTemplate(tid); err != nil {
+			continue
+		}
+		rec := &store.TemplateRecord{ID: "rec_" + uuid.NewString()[:8], TemplateID: tid, Title: r.Title, Data: r.Data}
+		if rec.Data == nil {
+			rec.Data = map[string]any{}
+		}
+		if rec.Title == "" {
+			rec.Title = recordAutoTitle(rec.Data)
+		}
+		if err := s.store.SaveTemplateRecord(rec); err != nil {
+			return out, err
+		}
+	}
+	return out, nil
+}
+
+// uniqueName 生成不重复的名称：「名称(2)」「名称(3)」…
+func uniqueName(name string, used map[string]bool) string {
+	base := strings.TrimSuffix(name, " ")
+	for i := 2; i < 1000; i++ {
+		cand := fmt.Sprintf("%s(%d)", base, i)
+		if !used[cand] {
+			return cand
+		}
+	}
+	return base + "(" + uuid.NewString()[:4] + ")"
 }

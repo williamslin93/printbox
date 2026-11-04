@@ -26,7 +26,7 @@
 | **设备管理** | 局域网设备记录 / 禁止 / 激活 | `GET /api/devices` |
 | **图像转 PDF** | 纯 Go 手写 PDF，JPEG/PNG/GIF | `POST /upload/convert` |
 | **Office 转 PDF** | Word/Excel/PPT 等自动转 PDF 打印（需 `printbox:full` 镜像） | 上传/取件/接口打印链路自动识别 |
-| **模板打印** | 可视化拖拽设计器：字段/表格/纸张任意摆位，实时预览，一键打印 | `GET/POST /api/templates`、`POST /api/templates/preview`、`POST /api/templates/print` |
+| **模板打印** | 模板卡片列表 + 全屏拖拽设计器 + 打印数据表格；支持 CSV 导入、批量套打、模板导入导出 | `GET/POST /api/templates`、`/api/templates/import|export`、`/api/template-records/*` |
 | **加急单** | 顾客勾选加急（不产生任何加价），后台顶部提醒条 + 声音提示，标记已读 | `GET /api/queue/urgent`、`POST /api/queue/urgent/ack` |
 | **外观偏好持久化** | 主题色 / 语言 / 字号 / 深浅模式存后端，换浏览器、多端保持一致 | `GET/POST /api/appearance`、`POST /api/theme` |
 
@@ -238,13 +238,63 @@ POST http://设备IP:10081/print
 
 ## 八、模板打印（可视化设计器）
 
-后台「模板打印」提供所见即所得的版式设计：左侧模板列表、中间纸张画布、右侧属性面板，
-拖动虚线框即可调整字段与表格位置，改动实时生成预览图。
+后台「模板打印」分成两层：**模板管版式、打印数据管内容**，两者分离后同一版式可批量套打。
 
+### 8.1 模板列表页
+
+页面顶部左侧为「创建模板」，右侧依次是搜索框、导入模板、导出模板、批量删除。
+
+- **无模板**：页面下方居中显示插画 + 文案「请创建模板，之后导入打印数据，然后开始批量打印」与「创建模板」入口。
+- **有模板**：卡片网格展示，卡片顶部有勾选框，鼠标悬浮时出现红色删除按钮；卡片底部固定两个操作——
+  「打印数据」（打开该模板的数据表格弹窗）与「设计模板」（进入全屏设计器）。
+- **批量删除**：勾选任意卡片后出现底部操作条，支持全选 / 取消选择 / 删除所选。
+- **不提供分页**，全部模板在单页内滚动浏览。
+
+导入/导出为 JSON 包（`version / exported_at / app / templates / records`）：
+
+```bash
+# 导出全部模板（?ids= 指定部分；?records=1 一并导出打印数据）
+GET  /api/templates/export?records=1
+
+# 导入：ID 冲突时生成新 ID，不覆盖现有模板；?rename=1 同名自动加 (2)
+POST /api/templates/import?rename=1
+```
+
+删除模板会**级联删除**该模板下的全部打印数据。
+
+### 8.2 打印数据
+
+每条数据 = 一份业务单据（扁平字段 + `rows` 明细），在「打印数据」弹窗内以表格展示：
+数据标题、模板字段各列、表格列、更新时间、行内「编辑 / 打印 / 删除」。
+
+- **新增 / 编辑**：按模板定义的字段动态生成表单；标题留空时自动取 `title` / `name` / `code` / `order_no`，都没有则跳过日期类字段取第一个有值字段。
+- **导入 CSV**：首行为表头。表头会依次按「明细列 key → 明细列标题 → 模板字段 key → 模板字段显示名」匹配，
+  中文表头（如「名称」「标题」）也能正确落位；匹配到明细列的值进入 `rows`，其余进入扁平字段。
+- **批量打印**：勾选多条后统一打印，可指定份数、打印机与 DPI。
+
+```bash
+GET    /api/template-records?template_id=xxx
+GET    /api/template-records/count
+POST   /api/template-records
+DELETE /api/template-records/:id
+POST   /api/template-records/batch-delete
+POST   /api/template-records/print
+```
+
+### 8.3 全屏设计器
+
+顶栏从左到右：返回、模板名、组件插入（文本 / 矩形 / 椭圆 / 直线 / 图片 / 条码 / 表格 / 更多）、
+缩放（− 百分比 +）、对齐与分布、设置、预览、保存。
+
+- **双标尺**：上方与左侧各一条 mm 刻度标尺（含负值），随画布滚动实时联动。
+- **纸张**：白色纸张带网格，上方标注「第1页 / A4 / 210 × 297 mm」；右侧为 `#1` 页码与刷新、清空按钮；
+  右下角为浮动缩放按钮组（放大 / 缩小 / 适应窗口）。
+- **交互**：拖动虚线框调整位置，点击选中后右侧属性面板可改字段名、显示名、默认值、对齐、坐标、宽高、字号；
+  表格可增删行列。
 - **坐标单位**：毫米（mm），原点在页面**左下角**（与 PDF 坐标一致）；`Y` 指距页面底部的高度。
-- **字段**：`key`（取值键）+ 标签 + 默认值 + 对齐方式（左/中/右），支持 `{{key}}` 占位符。
 - **表格**：列 `key` 对应 `rows` 里每个对象的键；列宽填 `0` 表示自动均分剩余宽度。
-- **数据格式**：字段用扁平 `map`，表格行用 `rows` 数组：
+
+### 8.4 单次接口调用
 
 ```json
 {
@@ -315,7 +365,7 @@ printbox/
 │   ├── discovery/            # mDNS 打印机自动发现
 │   ├── pdf/                  # 图片转 PDF + 模板排版渲染（纯 Go，内嵌中文字体）
 │   ├── convert/              # Office 转 PDF（LibreOffice 封装，含并发保护）
-│   ├── store/                # SQLite 持久化（纯 Go 驱动）
+│   ├── store/                # SQLite 持久化（纯 Go 驱动；template_record.go 存打印数据）
 │   └── web/                  # 内嵌管理面板（顾客页/后台/隔空页）
 ├── scripts/
 │   ├── bump-version.sh       # 版本号 patch +1

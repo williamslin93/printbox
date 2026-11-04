@@ -55,7 +55,7 @@ func TestDefaultTemplatePaper(t *testing.T) {
 		"A4":   {210, 297},
 		"A5":   {148, 210},
 		"A3":   {297, 420},
-		"6寸":  {102, 152},
+		"6寸":   {102, 152},
 		"80mm": {80, 200},
 	}
 	for paper, want := range cases {

@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"os"
 	"strconv"
+	"strings"
 
 	"github.com/gin-gonic/gin"
 
@@ -459,10 +460,13 @@ func New(cfg *config.Config, svc *service.Service) *gin.Engine {
 
 	// ---- 模板打印（管理接口，鉴权）----
 	adminGroup.GET("/api/templates", func(c *gin.Context) {
-		list, err := svc.CreatePresetTemplates()
+		list, err := svc.TemplateList()
 		if err != nil {
 			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 			return
+		}
+		if list == nil {
+			list = []*pdf.Template{}
 		}
 		c.JSON(http.StatusOK, gin.H{"code": 0, "data": list})
 	})
@@ -531,6 +535,110 @@ func New(cfg *config.Config, svc *service.Service) *gin.Engine {
 	// 模板打印字体状态
 	adminGroup.GET("/api/templates/font", func(c *gin.Context) {
 		c.JSON(http.StatusOK, gin.H{"code": 0, "data": service.TemplateFontInfo()})
+	})
+
+	// ---- 模板导入 / 导出 ----
+	// 导出：?ids=a,b 指定模板（为空导出全部），?records=1 连带打印数据
+	adminGroup.GET("/api/templates/export", func(c *gin.Context) {
+		var ids []string
+		for _, v := range strings.Split(c.Query("ids"), ",") {
+			if v = strings.TrimSpace(v); v != "" {
+				ids = append(ids, v)
+			}
+		}
+		withRecords := c.Query("records") == "1" || c.Query("records") == "true"
+		pkg, err := svc.ExportTemplates(ids, withRecords)
+		if err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+			return
+		}
+		c.Header("Content-Disposition", `attachment; filename="printbox-templates.json"`)
+		c.JSON(http.StatusOK, pkg)
+	})
+	// 导入：请求体为导出包 JSON；?rename=1 时同名模板自动改名
+	adminGroup.POST("/api/templates/import", func(c *gin.Context) {
+		var pkg service.TemplatePackage
+		if err := c.ShouldBindJSON(&pkg); err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "文件格式错误，请上传本系统导出的模板文件"})
+			return
+		}
+		rename := c.Query("rename") == "1" || c.Query("rename") == "true"
+		list, err := svc.ImportTemplates(&pkg, rename)
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+			return
+		}
+		c.JSON(http.StatusOK, gin.H{"code": 0, "data": gin.H{"count": len(list), "templates": list}})
+	})
+
+	// ---- 模板打印数据（记录）----
+	adminGroup.GET("/api/template-records", func(c *gin.Context) {
+		list, err := svc.TemplateRecordList(c.Query("template_id"))
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+			return
+		}
+		if list == nil {
+			list = []*store.TemplateRecord{}
+		}
+		c.JSON(http.StatusOK, gin.H{"code": 0, "data": list})
+	})
+	adminGroup.GET("/api/template-records/count", func(c *gin.Context) {
+		m, err := svc.TemplateRecordCount()
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+			return
+		}
+		c.JSON(http.StatusOK, gin.H{"code": 0, "data": m})
+	})
+	adminGroup.POST("/api/template-records", func(c *gin.Context) {
+		var in service.TemplateRecordInput
+		if err := c.ShouldBindJSON(&in); err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "参数错误: " + err.Error()})
+			return
+		}
+		rec, err := svc.SaveTemplateRecord(in)
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+			return
+		}
+		c.JSON(http.StatusOK, gin.H{"code": 0, "data": rec})
+	})
+	adminGroup.DELETE("/api/template-records/:id", func(c *gin.Context) {
+		if err := svc.DeleteTemplateRecord(c.Param("id")); err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+			return
+		}
+		c.JSON(http.StatusOK, gin.H{"code": 0})
+	})
+	// 批量删除：{"ids":["rec_x","rec_y"]}
+	adminGroup.POST("/api/template-records/batch-delete", func(c *gin.Context) {
+		var req struct {
+			IDs []string `json:"ids"`
+		}
+		if err := c.ShouldBindJSON(&req); err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "参数错误"})
+			return
+		}
+		if err := svc.DeleteTemplateRecords(req.IDs); err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+			return
+		}
+		c.JSON(http.StatusOK, gin.H{"code": 0, "data": gin.H{"deleted": len(req.IDs)}})
+	})
+	// 批量打印：{"ids":["rec_x"],"copies":1,"printer":"","dpi":200}
+	adminGroup.POST("/api/template-records/print", func(c *gin.Context) {
+		var req service.TemplateRecordPrintRequest
+		if err := c.ShouldBindJSON(&req); err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "参数错误"})
+			return
+		}
+		res, err := svc.PrintTemplateRecords(req)
+		if err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+			return
+		}
+		c.JSON(http.StatusOK, gin.H{"code": 0, "data": res})
 	})
 
 	// ---- 外观偏好（语言 / 字号 / 昼夜模式 / 主题色）----

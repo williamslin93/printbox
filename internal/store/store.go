@@ -118,7 +118,18 @@ CREATE TABLE IF NOT EXISTS printers (
 	remark TEXT DEFAULT '',
 	created_at INTEGER
 );
-CREATE INDEX IF NOT EXISTS idx_printers_enabled ON printers(enabled);`
+CREATE INDEX IF NOT EXISTS idx_printers_enabled ON printers(enabled);
+
+CREATE TABLE IF NOT EXISTS template_records (
+	id TEXT PRIMARY KEY,
+	template_id TEXT,
+	title TEXT DEFAULT '',
+	data TEXT DEFAULT '{}',
+	created_at INTEGER,
+	updated_at INTEGER
+);
+CREATE INDEX IF NOT EXISTS idx_tpl_records_tpl ON template_records(template_id);
+CREATE INDEX IF NOT EXISTS idx_tpl_records_updated ON template_records(updated_at);`
 
 // Open 打开（或创建）数据库并初始化表结构。
 func Open(path string) (*Store, error) {
