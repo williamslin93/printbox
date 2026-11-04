@@ -1,0 +1,88 @@
+name: Release Images (arm64)
+
+# 在 GitHub 原生 arm64 runner 上构建 Docker 镜像并附加到 Release。
+# 本地沙箱无法构建 full 镜像（运行阶段需执行 arm64 的 apk，依赖 QEMU），因此交由 CI 完成。
+#
+# 触发方式：
+#   1) 推送 v* 标签 —— 构建并上传到对应 Release
+#   2) 手动触发 —— 指定 tag，仅补齐缺失的产物
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: '已存在的 tag（如 v0.1.22）'
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  build-lite:
+    name: Build lite image
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Resolve version
+        id: ver
+        run: |
+          TAG="${{ github.event.inputs.tag || github.ref_name }}"
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
+
+      - name: Build image
+        run: |
+          docker buildx build --platform linux/arm64 \
+            --build-arg VERSION="${{ steps.ver.outputs.version }}" \
+            -t "printbox:latest" \
+            -t "printbox:${{ steps.ver.outputs.version }}" \
+            --load .
+
+      - name: Save image
+        run: |
+          docker save "printbox:${{ steps.ver.outputs.version }}" \
+            | gzip > "printbox-lite-${{ steps.ver.outputs.version }}-arm64.tar.gz"
+          ls -lh printbox-lite-*.tar.gz
+
+      - name: Upload to release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release upload "${{ steps.ver.outputs.tag }}" \
+            "printbox-lite-${{ steps.ver.outputs.version }}-arm64.tar.gz" --clobber
+
+  build-full:
+    name: Build full image (with LibreOffice)
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Resolve version
+        id: ver
+        run: |
+          TAG="${{ github.event.inputs.tag || github.ref_name }}"
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
+
+      - name: Build image
+        run: |
+          docker buildx build --platform linux/arm64 -f Dockerfile.full \
+            --build-arg VERSION="${{ steps.ver.outputs.version }}" \
+            -t "printbox:full" \
+            --load .
+
+      - name: Save image
+        run: |
+          docker save printbox:full | gzip > "printbox-full-${{ steps.ver.outputs.version }}-arm64.tar.gz"
+          ls -lh printbox-full-*.tar.gz
+
+      - name: Upload to release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release upload "${{ steps.ver.outputs.tag }}" \
+            "printbox-full-${{ steps.ver.outputs.version }}-arm64.tar.gz" --clobber
