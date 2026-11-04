@@ -48,6 +48,16 @@ jobs:
             | gzip > "printbox-lite-${{ steps.ver.outputs.version }}-arm64.tar.gz"
           ls -lh printbox-lite-*.tar.gz
 
+      - name: Ensure release exists
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if ! gh release view "${{ steps.ver.outputs.tag }}" >/dev/null 2>&1; then
+            gh release create "${{ steps.ver.outputs.tag }}" \
+              --title "PrintBox ${{ steps.ver.outputs.tag }}" \
+              --generate-notes
+          fi
+
       - name: Upload to release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -79,6 +89,16 @@ jobs:
         run: |
           docker save printbox:full | gzip > "printbox-full-${{ steps.ver.outputs.version }}-arm64.tar.gz"
           ls -lh printbox-full-*.tar.gz
+
+      - name: Ensure release exists
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if ! gh release view "${{ steps.ver.outputs.tag }}" >/dev/null 2>&1; then
+            gh release create "${{ steps.ver.outputs.tag }}" \
+              --title "PrintBox ${{ steps.ver.outputs.tag }}" \
+              --generate-notes
+          fi
 
       - name: Upload to release
         env:
