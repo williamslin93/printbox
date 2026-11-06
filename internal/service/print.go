@@ -12,6 +12,7 @@ import (
 	"github.com/google/uuid"
 
 	"printbox/internal/discovery"
+	"printbox/internal/pdf"
 	"printbox/internal/printer"
 	"printbox/internal/store"
 )
@@ -49,6 +50,8 @@ func (s *Service) Print(req PrintRequest) (string, error) {
 	if data, _, err = s.toPrintablePDF(filename, data); err != nil {
 		return "", err
 	}
+	// 页数要在转成 PDF 之后取，计费口径与自助通道保持一致（单价 × 页数 × 份数）
+	pages := pdf.CountPages(data)
 
 	copies := req.Copies
 	if copies <= 0 {
@@ -86,7 +89,7 @@ func (s *Service) Print(req PrintRequest) (string, error) {
 	}
 	amount := 0
 	if req.Price {
-		amount = s.priceFor(copies, paper, !(req.Grayscale || s.cfg.Printer.Grayscale), req.Duplex || s.cfg.Printer.Duplex)
+		amount = s.priceForPages(pages, copies, paper, !(req.Grayscale || s.cfg.Printer.Grayscale), req.Duplex || s.cfg.Printer.Duplex)
 		payMethod = "cash"
 	}
 	j := &store.Job{
@@ -94,6 +97,7 @@ func (s *Service) Print(req PrintRequest) (string, error) {
 		Filename:  filename,
 		Status:    "printed",
 		Printer:   s.displayPrinterName(printerName),
+		Pages:     pages,
 		Copies:    copies,
 		PaperSize: paper,
 		Amount:    amount,
