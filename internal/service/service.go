@@ -3,6 +3,7 @@ package service
 
 import (
 	"crypto/rand"
+	"errors"
 	"fmt"
 	"math/big"
 	"os"
@@ -155,6 +156,47 @@ func (s *Service) toPrintablePDF(filename string, data []byte) ([]byte, bool, er
 		return out, true, nil
 	}
 	return nil, false, convert.ErrUnsupported
+}
+
+// SupportInfo 顾客端可上传的格式与能力（前端据此生成文件选择框的 accept）。
+type SupportInfo struct {
+	Office     bool     `json:"office"`     // 是否支持 Office 转换（full 镜像）
+	Accept     string   `json:"accept"`     // 文件选择框的 accept 值
+	Hint       string   `json:"hint"`       // 顾客可见的提示文案
+	TotalPages int      `json:"total_pages,omitempty"`
+	Formats    []string `json:"formats"`
+}
+
+// SupportInfo 返回当前部署能力。轻量镜像不声称支持 Word/Excel/PPT，
+// 避免顾客选了必然失败的文件、再看到「请使用 printbox:full 镜像」这种术语。
+func (s *Service) SupportInfo() *SupportInfo {
+	office := s.conv.Available()
+	accept := ".pdf,image/*"
+	formats := []string{"PDF", "图片"}
+	if office {
+		accept = ".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.rtf,.txt,image/*"
+		formats = append(formats, "Word", "Excel", "PPT", "TXT")
+	}
+	hint := "支持 PDF 和图片（照片/截图）。对不支持的文件，可在店内电脑上另存为 PDF 后再上传。"
+	if office {
+		hint = "支持 PDF、图片、Word / Excel / PPT 文档。"
+	}
+	return &SupportInfo{Office: office, Accept: accept, Hint: hint, Formats: formats}
+}
+
+// CustomerFriendlyErr 把技术错误转成顾客能看懂的话。
+// 顾客看到「LibreOffice / 镜像」只会觉得系统坏了，应当给可执行的下一步。
+func (s *Service) CustomerFriendlyErr(err error) error {
+	if err == nil {
+		return nil
+	}
+	if errors.Is(err, convert.ErrUnavailable) {
+		return fmt.Errorf("暂不支持 Word/Excel/PPT 文档，请在电脑上另存为 PDF 后重新上传，或交给店员处理")
+	}
+	if errors.Is(err, convert.ErrUnsupported) {
+		return fmt.Errorf("这个文件格式暂不支持，请上传 PDF 或图片")
+	}
+	return err
 }
 
 // unitPrice 单价（分/页），作为计价项未匹配时的默认回退。

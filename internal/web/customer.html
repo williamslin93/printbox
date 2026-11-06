@@ -36,14 +36,24 @@ select,input[type=number]{width:100%;padding:12px;border:1px solid var(--border)
 .notice{font-size:13px;color:var(--muted);background:#fffbeb;border:1px solid #fde68a;border-radius:10px;padding:10px;margin:10px 0}
 .payrow{display:flex;gap:10px;margin-top:6px}
 .payrow input{flex:1}
+/* 支付方式选择：不再把支付方式写死为微信，否则店主与账单对不上 */
+.paymethod{display:flex;gap:10px;margin:4px 0 8px}
+.paymethod label{display:flex;align-items:center;gap:6px;flex:1;margin:0;padding:11px 12px;border:1px solid var(--border);border-radius:10px;background:#fff;font-size:15px;color:var(--text);cursor:pointer}
+.paymethod input{width:18px;height:18px;margin:0;accent-color:var(--pri)}
 .code{font-size:46px;font-weight:800;letter-spacing:8px;text-align:center;color:var(--pri);margin:14px 0;font-variant-numeric:tabular-nums}
 .okmsg{text-align:center;color:var(--ok);font-weight:600;margin-top:6px}
-.hidden{display:none}
+.hidden{display:none !important}
 .err{color:var(--danger);font-size:14px;text-align:center;margin-top:8px}
 footer{text-align:center;color:var(--muted);font-size:12px;margin-top:20px}
 /* 加急单（顾客端不展示任何加价/费用信息） */
 .urgent-row{display:flex;align-items:center;gap:10px;margin-top:14px;padding:12px;background:#fff7ed;border:1px solid #fed7aa;border-radius:10px;cursor:pointer}
 .urgent-row input{width:18px;height:18px;flex-shrink:0;margin:0;accent-color:var(--warn)}
+/* 计费明细（页数 × 份数 × 单价） */
+.bill{background:#f8fafc;border:1px solid var(--border);border-radius:10px;padding:10px 12px;margin:8px 0 4px;font-size:13px;color:#374151}
+.bill .r{display:flex;justify-content:space-between;padding:3px 0}
+.bill .r b{color:var(--text)}
+.bill .r.total{border-top:1px dashed var(--border);margin-top:4px;padding-top:6px}
+.bill .r.total b{color:var(--danger);font-size:15px}
 .urgent-row .ut{font-size:14px;font-weight:600;color:var(--warn)}
 .urgent-row .ud{font-size:12px;color:var(--muted);margin-top:2px}
 .urgent-tip{display:flex;align-items:center;gap:8px;background:#fff7ed;border:1px solid #fed7aa;border-radius:10px;padding:11px 12px;margin:12px 0 4px;font-size:13px;color:#92400e;line-height:1.5}
@@ -100,6 +110,8 @@ footer{text-align:center;color:var(--muted);font-size:12px;margin-top:20px}
 <div class="card hidden" id="step2">
   <h2>② 扫码付款</h2>
   <div class="price">应付 <span class="num" id="amount"></span></div>
+  <!-- 计费明细：页数 × 份数 × 单价，让顾客能自己核对，减少价格争议 -->
+  <div class="bill" id="bill"></div>
   <!-- 加急单：顾客端不显示任何加价/费用信息，只提示「已标注加急」 -->
   <div class="urgent-tip hidden" id="urgent-tip">
     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 3 14h8l-1 8 10-12h-8l1-8z"/></svg>
@@ -110,9 +122,14 @@ footer{text-align:center;color:var(--muted);font-size:12px;margin-top:20px}
     <div class="q"><img id="qrW" alt=""><div class="t">微信</div></div>
     <div class="q"><img id="qrA" alt=""><div class="t">支付宝</div></div>
   </div>
-  <label>付款后输入实付金额（元）</label>
+  <label>你用的是哪个收款码？</label>
+  <div class="paymethod" id="paymethod">
+    <label><input type="radio" name="pm" value="wechat" checked> 微信</label>
+    <label><input type="radio" name="pm" value="alipay"> 支付宝</label>
+  </div>
+  <label>付款后请输入<strong>你实际支付的金额</strong>（元）</label>
   <div class="payrow">
-    <input type="number" id="paid" step="0.01" min="0" placeholder="如 0.20">
+    <input type="number" id="paid" step="0.01" min="0" placeholder="请输入实付金额" inputmode="decimal">
     <button class="bigbtn ok" style="width:auto;padding:0 22px;margin:0" onclick="paidConfirm()">我已付款</button>
   </div>
   <div class="err" id="err2"></div>
@@ -149,6 +166,17 @@ const fmtYuan = f => '¥' + (f/100).toFixed(2);
     shopCfg = b.data || {};
     applyShop();
   }catch(e){}
+  // 按部署能力生成文件选择范围和提示：轻量镜像不声称支持 Word/Excel/PPT
+  try{
+    const s = await (await fetch('/api/support')).json();
+    const d = s.data || {};
+    if(d.accept){
+      const doc = document.getElementById('fileDoc');
+      if(doc) doc.setAttribute('accept', d.accept);
+      const fs = document.getElementById('fspec');
+      if(fs) fs.textContent = d.hint || fs.textContent;
+    }
+  }catch(e){}
 })();
 
 function setPrimary(c){
@@ -183,6 +211,19 @@ function pick(inp){
   if (f) { curFile = f; document.getElementById('fspec').textContent = '已选择：' + f.name; }
 }
 
+// 计费明细：页数 × 份数 × 单价 = 合计。让顾客能自己核对，避免"打了3页怎么收5块"的争议。
+function renderBill(j){
+  const pages = j.pages || 1, copies = j.copies || 1, total = j.amount || 0;
+  const unit = pages && copies ? total / (pages * copies) : total;
+  const html =
+    '<div class="r"><span>文档页数</span><b>' + pages + ' 页</b></div>' +
+    '<div class="r"><span>打印份数</span><b>' + copies + ' 份</b></div>' +
+    '<div class="r"><span>纸张 / 单价</span><b>' + (j.paper_size || 'A4') + ' · ' + fmtYuan(Math.round(unit)) + '/页</b></div>' +
+    '<div class="r total"><span>合计（' + pages + ' 页 × ' + copies + ' 份）</span><b>' + fmtYuan(total) + '</b></div>';
+  const el = document.getElementById('bill');
+  if (el) el.innerHTML = html;
+}
+
 async function upload(){
   const f = curFile;
   if (!f) { document.getElementById('err1').textContent = '请先选择文件'; return; }
@@ -204,10 +245,12 @@ async function upload(){
     const j = r.data;
     curCode = j.code; curAmount = j.amount;
     document.getElementById('amount').textContent = fmtYuan(j.amount);
+    renderBill(j);
     // 加急单：顾客端只做「已标注加急」提示，不展示任何加价金额或费用说明
     document.getElementById('urgent-tip').classList.toggle('hidden', !curUrgent);
     document.getElementById('notice').textContent = shopCfg.notice || '请扫码支付后，输入实付金额';
-    document.getElementById('paid').value = (j.amount/100).toFixed(2);
+    // 不再预填实付金额：预填等于"一键自证已付款"，无法拦截只想白打的顾客
+    document.getElementById('paid').value = '';
     document.getElementById('step1').classList.add('hidden');
     document.getElementById('step2').classList.remove('hidden');
     window.scrollTo(0,0);
@@ -218,11 +261,14 @@ async function upload(){
 }
 
 async function paidConfirm(){
-  const amt = Math.round(parseFloat(document.getElementById('paid').value || '0') * 100);
-  if (!amt) { document.getElementById('err2').textContent = '请输入实付金额'; return; }
+  const raw = document.getElementById('paid').value.trim();
+  const amt = Math.round(parseFloat(raw || '0') * 100);
+  if (!raw || !amt) { document.getElementById('err2').textContent = '请输入你实际支付的金额'; return; }
+  // 支付方式按顾客实际所选提交，不再写死微信，否则与店主账单对不上
+  const pm = (document.querySelector('input[name=pm]:checked') || {}).value || 'wechat';
   try {
     const r = await (await fetch('/api/pay/confirm', {method:'POST', headers:{'Content-Type':'application/json'},
-      body: JSON.stringify({code: curCode, method:'wechat', paid_amount: amt})})).json();
+      body: JSON.stringify({code: curCode, method: pm, paid_amount: amt})})).json();
     if (r.code !== 0) throw new Error(r.error || '提交失败');
     document.getElementById('code').textContent = curCode;
     // 提交后：加急单提醒（顾客侧只提示已通知店员，不涉及费用）

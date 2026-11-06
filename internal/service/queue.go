@@ -33,6 +33,15 @@ func (s *Service) ApproveJob(id string) error {
 	if job.Status == "printed" {
 		return fmt.Errorf("该任务已打印")
 	}
+	// 店主在后台点「允许打印」属人工放行，等同强制放行；未付款时留痕便于事后对账
+	if !paySettled(job.PayStatus) {
+		note := job.Remark
+		if note != "" {
+			note += "；"
+		}
+		note += "店员允许打印（未付款）"
+		_ = s.store.SetRemark(job.ID, note)
+	}
 	if err := s.printJobFile(job); err != nil {
 		_ = s.store.UpdateJobStatus(job.ID, "failed")
 		return err

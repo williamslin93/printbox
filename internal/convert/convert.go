@@ -16,6 +16,7 @@ import (
 )
 
 // ErrUnavailable 表示当前环境未安装 LibreOffice（轻量镜像）。
+// 文案面向运维/日志；顾客侧请用 service 层的 CustomerErr，不要让终端顾客看到「镜像」这类术语。
 var ErrUnavailable = errors.New("未安装 LibreOffice，无法转换 Office 文档（请使用 printbox:full 镜像）")
 
 // ErrUnsupported 表示文件类型不受支持。

@@ -116,6 +116,11 @@ func New(cfg *config.Config, svc *service.Service) *gin.Engine {
 		c.JSON(http.StatusOK, gin.H{"code": 0, "data": gin.H{"color": svc.GetThemeColor()}})
 	})
 
+	// 顾客页公开接口：当前部署支持的格式（前端据此生成 accept，别让顾客选中必然失败的类型）
+	r.GET("/api/support", func(c *gin.Context) {
+		c.JSON(http.StatusOK, gin.H{"code": 0, "data": svc.SupportInfo()})
+	})
+
 	// 顾客页公开接口：用户凭取件码确认付款（半自动对账，输入实付金额）
 	r.POST("/api/pay/confirm", func(c *gin.Context) {
 		var req struct {
@@ -214,12 +219,31 @@ func New(cfg *config.Config, svc *service.Service) *gin.Engine {
 			c.JSON(http.StatusBadRequest, gin.H{"error": "参数错误"})
 			return
 		}
-		job, err := svc.GetByCode(req.Code)
-		if err != nil || job == nil {
+		// 取件码只有 6 位数字，必须限流，否则可被脚本枚举出他人的订单
+		ip := c.ClientIP()
+		if err := svc.CheckCodeAttempt(ip); err != nil {
+			c.JSON(http.StatusTooManyRequests, gin.H{"code": 0, "data": gin.H{"valid": false}, "error": err.Error()})
+			return
+		}
+		job, err := svc.GetValidByCode(req.Code)
+		hit := err == nil && job != nil
+		svc.RecordCodeAttempt(ip, hit)
+		if !hit {
 			c.JSON(http.StatusOK, gin.H{"code": 0, "data": gin.H{"valid": false}})
 			return
 		}
-		c.JSON(http.StatusOK, gin.H{"code": 0, "data": gin.H{"valid": true, "job": job}})
+		// 只返回顾客需要的字段：绝不外泄 file_path（服务器绝对路径）与 client_ip（他人的网络位置）
+		c.JSON(http.StatusOK, gin.H{"code": 0, "data": gin.H{
+			"valid":      true,
+			"filename":   job.Filename,
+			"amount":     job.Amount,
+			"pages":      job.Pages,
+			"copies":     job.Copies,
+			"paper_size": job.PaperSize,
+			"pay_status": job.PayStatus,
+			"status":     job.Status,
+			"expires_at": svc.CodeExpiredAt(job),
+		}})
 	})
 
 	r.POST("/upload/convert", func(c *gin.Context) {
@@ -239,7 +263,7 @@ func New(cfg *config.Config, svc *service.Service) *gin.Engine {
 		c.Data(http.StatusOK, "application/pdf", pdfData)
 	})
 
-	// 凭取件码取件打印
+	// 凭取件码取件打印。未付款不放行；店主在后台用 /api/queue/:id/approve 强制放行（会留痕）。
 	r.POST("/api/pickup", func(c *gin.Context) {
 		var req struct {
 			Code string `json:"code"`
@@ -248,8 +272,16 @@ func New(cfg *config.Config, svc *service.Service) *gin.Engine {
 			c.JSON(http.StatusBadRequest, gin.H{"error": "参数错误"})
 			return
 		}
-		if err := svc.PrintByCode(req.Code); err != nil {
-			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		ip := c.ClientIP()
+		if err := svc.CheckCodeAttempt(ip); err != nil {
+			c.JSON(http.StatusTooManyRequests, gin.H{"error": err.Error()})
+			return
+		}
+		err := svc.PrintByCode(req.Code)
+		svc.RecordCodeAttempt(ip, err == nil || !strings.Contains(err.Error(), "取件码无效"))
+		if err != nil {
+			// 业务拒绝用 400，避免被当成服务端故障重试
+			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 			return
 		}
 		c.JSON(http.StatusOK, gin.H{"code": 0, "data": "ok"})

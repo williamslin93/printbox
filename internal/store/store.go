@@ -42,6 +42,7 @@ type Job struct {
 	ClientIP   string `json:"client_ip"`   // 上传客户端 IP
 	Urgent     bool   `json:"urgent"`      // 是否加急单
 	UrgentSeen bool   `json:"-"`           // 店主是否已收到加急提醒（内部字段，不对外输出）
+	Pages      int    `json:"pages"`       // 文档页数（一份的页数，计费基数，1 起）
 	CreatedAt  int64  `json:"created_at"`
 	PrintedAt  int64  `json:"printed_at"`
 }
@@ -94,6 +95,7 @@ CREATE TABLE IF NOT EXISTS jobs (
 	client_ip TEXT DEFAULT '',
 	urgent INTEGER DEFAULT 0,
 	urgent_seen INTEGER DEFAULT 0,
+	pages INTEGER DEFAULT 1,
 	created_at INTEGER,
 	printed_at INTEGER
 );
@@ -163,6 +165,7 @@ func Open(path string) (*Store, error) {
 		"client_ip TEXT DEFAULT ''",
 		"urgent INTEGER DEFAULT 0",
 		"urgent_seen INTEGER DEFAULT 0",
+		"pages INTEGER DEFAULT 1",
 	} {
 		_, _ = db.Exec(`ALTER TABLE jobs ADD COLUMN ` + col)
 	}
@@ -184,19 +187,22 @@ func (s *Store) QueryRow(query string, args ...any) *sql.Row {
 
 // ---- 任务/订单 ----
 
-const jobCols = `id,code,filename,file_path,status,printer,copies,paper_size,amount,pay_status,pay_method,paid_amount,color,duplex,landscape,refund,remark,template,page_range,client_ip,urgent,urgent_seen,created_at,printed_at`
+const jobCols = `id,code,filename,file_path,status,printer,copies,paper_size,amount,pay_status,pay_method,paid_amount,color,duplex,landscape,refund,remark,template,page_range,client_ip,urgent,urgent_seen,pages,created_at,printed_at`
 
 func (s *Store) CreateJob(j *Job) error {
 	if j.CreatedAt == 0 {
 		j.CreatedAt = time.Now().Unix()
 	}
+	if j.Pages <= 0 {
+		j.Pages = 1
+	}
 	_, err := s.db.Exec(`INSERT INTO jobs
-		(id, code, filename, file_path, status, printer, copies, paper_size, amount, pay_status, pay_method, paid_amount, color, duplex, landscape, refund, remark, template, page_range, client_ip, urgent, urgent_seen, created_at, printed_at)
-		VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+		(id, code, filename, file_path, status, printer, copies, paper_size, amount, pay_status, pay_method, paid_amount, color, duplex, landscape, refund, remark, template, page_range, client_ip, urgent, urgent_seen, pages, created_at, printed_at)
+		VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
 		j.ID, j.Code, j.Filename, j.FilePath, j.Status, j.Printer,
 		j.Copies, j.PaperSize, j.Amount, j.PayStatus, j.PayMethod, j.PaidAmount,
 		b2i(j.Color), b2i(j.Duplex), b2i(j.Landscape), b2i(j.Refund), j.Remark,
-		j.Template, j.PageRange, j.ClientIP, b2i(j.Urgent), b2i(j.UrgentSeen), j.CreatedAt, j.PrintedAt)
+		j.Template, j.PageRange, j.ClientIP, b2i(j.Urgent), b2i(j.UrgentSeen), j.Pages, j.CreatedAt, j.PrintedAt)
 	return err
 }
 
@@ -246,7 +252,7 @@ func (s *Store) ListJobs(payStatus, status string, limit int) ([]*Job, error) {
 	var out []*Job
 	for rows.Next() {
 		j := &Job{}
-		if err := rows.Scan(&j.ID, &j.Code, &j.Filename, &j.FilePath, &j.Status, &j.Printer, &j.Copies, &j.PaperSize, &j.Amount, &j.PayStatus, &j.PayMethod, &j.PaidAmount, &j.Color, &j.Duplex, &j.Landscape, &j.Refund, &j.Remark, &j.Template, &j.PageRange, &j.ClientIP, &j.Urgent, &j.UrgentSeen, &j.CreatedAt, &j.PrintedAt); err != nil {
+		if err := rows.Scan(&j.ID, &j.Code, &j.Filename, &j.FilePath, &j.Status, &j.Printer, &j.Copies, &j.PaperSize, &j.Amount, &j.PayStatus, &j.PayMethod, &j.PaidAmount, &j.Color, &j.Duplex, &j.Landscape, &j.Refund, &j.Remark, &j.Template, &j.PageRange, &j.ClientIP, &j.Urgent, &j.UrgentSeen, &j.Pages, &j.CreatedAt, &j.PrintedAt); err != nil {
 			return nil, err
 		}
 		out = append(out, j)
@@ -394,7 +400,7 @@ func (s *Store) Summary() (*Summary, error) {
 
 func scanJob(row *sql.Row) (*Job, error) {
 	j := &Job{}
-	err := row.Scan(&j.ID, &j.Code, &j.Filename, &j.FilePath, &j.Status, &j.Printer, &j.Copies, &j.PaperSize, &j.Amount, &j.PayStatus, &j.PayMethod, &j.PaidAmount, &j.Color, &j.Duplex, &j.Landscape, &j.Refund, &j.Remark, &j.Template, &j.PageRange, &j.ClientIP, &j.Urgent, &j.UrgentSeen, &j.CreatedAt, &j.PrintedAt)
+	err := row.Scan(&j.ID, &j.Code, &j.Filename, &j.FilePath, &j.Status, &j.Printer, &j.Copies, &j.PaperSize, &j.Amount, &j.PayStatus, &j.PayMethod, &j.PaidAmount, &j.Color, &j.Duplex, &j.Landscape, &j.Refund, &j.Remark, &j.Template, &j.PageRange, &j.ClientIP, &j.Urgent, &j.UrgentSeen, &j.Pages, &j.CreatedAt, &j.PrintedAt)
 	if err == sql.ErrNoRows {
 		return nil, nil
 	}
